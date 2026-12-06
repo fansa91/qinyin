@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -8,8 +10,11 @@ import '../services/library_service.dart';
 import '../services/player_service.dart';
 import '../services/qishui_service.dart';
 import '../widgets/cover_image.dart';
+import '../widgets/empty_state.dart';
 import '../widgets/section_header.dart';
+import '../widgets/skeleton.dart';
 import '../widgets/track_tile.dart';
+import '../widgets/interactions.dart';
 
 /// 详情页共用骨架：沉浸头部 + 播放全部 + 曲目列表
 class _DetailScaffold extends StatelessWidget {
@@ -82,18 +87,26 @@ class _DetailScaffold extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     CoverImage(
-                        cover: cover, width: 312, height: 312, radius: 16),
+                      cover: cover,
+                      width: 312,
+                      height: 312,
+                      radius: 16,
+                    ),
                     const SizedBox(height: 16),
-                    Text(title,
-                        maxLines: 3,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.headlineSmall),
+                    Text(
+                      title,
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.headlineSmall,
+                    ),
                     if (subtitle.isNotEmpty) ...[
                       const SizedBox(height: 6),
-                      Text(subtitle,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.bodyMedium),
+                      Text(
+                        subtitle,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.bodyMedium,
+                      ),
                     ],
                     if (meta != null) ...[
                       const SizedBox(height: 6),
@@ -130,53 +143,52 @@ class _DetailScaffold extends StatelessWidget {
           SliverAppBar(
             expandedHeight: 210,
             pinned: true,
-            flexibleSpace: FlexibleSpaceBar(
-              background: Container(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      scheme.primaryContainer,
-                      scheme.surface,
-                    ],
-                  ),
-                ),
-                child: SafeArea(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 52, 16, 12),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        CoverImage(
-                            cover: cover, width: 118, height: 118, radius: 12),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisAlignment: MainAxisAlignment.end,
-                            children: [
-                              Text(title,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style:
-                                      Theme.of(context).textTheme.titleLarge),
-                              if (subtitle.isNotEmpty)
-                                Text(subtitle,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .bodyMedium),
-                              if (meta != null)
-                                Text(meta!,
-                                    style:
-                                        Theme.of(context).textTheme.bodySmall),
-                            ],
-                          ),
+            // P2：滚动折叠时头图随 collapse 进度淡出并向下轻移，把
+            // 「头图是页面内容」的信号做实。标题不在动效里：pinned
+            // AppBar 已有自己的 title，再淡一次会闪跳。
+            flexibleSpace: _CollapsingHeader(
+              expandedHeight: 210,
+              scheme: scheme,
+              child: SafeArea(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 52, 16, 12),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      CoverImage(
+                        cover: cover,
+                        width: 118,
+                        height: 118,
+                        radius: 12,
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          children: [
+                            Text(
+                              title,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context).textTheme.titleLarge,
+                            ),
+                            if (subtitle.isNotEmpty)
+                              Text(
+                                subtitle,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.bodyMedium,
+                              ),
+                            if (meta != null)
+                              Text(
+                                meta!,
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                          ],
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -230,8 +242,9 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
 
   Future<void> _load() async {
     try {
-      final (playlist, tracks, next) =
-          await context.read<QishuiService>().playlistDetail(widget.playlist.id);
+      final (playlist, tracks, next) = await context
+          .read<QishuiService>()
+          .playlistDetail(widget.playlist.id);
       setState(() {
         _detail = playlist.title.isNotEmpty ? playlist : widget.playlist;
         _tracks = tracks;
@@ -273,9 +286,10 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
 
   Future<List<Track>> _queueLoadMore() async {
     if (_nextCursor == null) return const [];
-    final (_, more, next) = await context
-        .read<QishuiService>()
-        .playlistDetail(widget.playlist.id, cursor: _nextCursor);
+    final (_, more, next) = await context.read<QishuiService>().playlistDetail(
+      widget.playlist.id,
+      cursor: _nextCursor,
+    );
     _nextCursor = next;
     if (mounted && more.isNotEmpty) {
       setState(() {
@@ -291,24 +305,27 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
     final playlist = _detail ?? widget.playlist;
     final library = context.watch<LibraryService>();
     if (_loading) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      return const Scaffold(body: _DetailSkeleton());
     }
     return _DetailScaffold(
       title: playlist.title,
       cover: playlist.cover,
       subtitle: playlist.desc,
-      meta: '${playlist.countTracks} 首 · 收藏 ${formatCount(playlist.countCollected)}',
+      meta:
+          '${playlist.countTracks} 首 · 收藏 ${formatCount(playlist.countCollected)}',
       tracks: _tracks,
       onReachEnd: _loadMore,
       onPlayAll: () => context.read<PlayerService>().playQueue(
-            _tracks,
-            0,
-            loadMore: _nextCursor == null ? null : _queueLoadMore,
-          ),
+        _tracks,
+        0,
+        loadMore: _nextCursor == null ? null : _queueLoadMore,
+      ),
       favoriteButton: IconButton(
-        icon: Icon(library.isFavPlaylist(playlist.id)
-            ? Icons.favorite
-            : Icons.favorite_border),
+        icon: Icon(
+          library.isFavPlaylist(playlist.id)
+              ? Icons.favorite
+              : Icons.favorite_border,
+        ),
         tooltip: '收藏歌单',
         onPressed: () => library.toggleFavPlaylist(playlist),
       ),
@@ -329,13 +346,15 @@ class AlbumDetailScreen extends StatelessWidget {
       future: context.read<QishuiService>().albumDetail(album.id),
       builder: (context, snap) {
         if (snap.connectionState == ConnectionState.waiting) {
-          return const Scaffold(
-              body: Center(child: CircularProgressIndicator()));
+          return const Scaffold(body: _DetailSkeleton());
         }
         if (snap.hasError) {
           return Scaffold(
             appBar: AppBar(),
-            body: const Center(child: Text('加载失败，请检查网络')),
+            body: const EmptyState(
+              '加载失败，请检查网络',
+              icon: Icons.cloud_off_outlined,
+            ),
           );
         }
         final (info, tracks) = snap.data!;
@@ -348,12 +367,13 @@ class AlbumDetailScreen extends StatelessWidget {
               '${detail.countTracks > 0 ? detail.countTracks : tracks.length} 首 · ${formatEpochSeconds(detail.releaseDate)}',
           tracks: tracks,
           albumContext: true,
-          onPlayAll: () =>
-              context.read<PlayerService>().playQueue(tracks, 0),
+          onPlayAll: () => context.read<PlayerService>().playQueue(tracks, 0),
           favoriteButton: IconButton(
-            icon: Icon(library.isFavAlbum(detail.id)
-                ? Icons.favorite
-                : Icons.favorite_border),
+            icon: Icon(
+              library.isFavAlbum(detail.id)
+                  ? Icons.favorite
+                  : Icons.favorite_border,
+            ),
             tooltip: '收藏专辑',
             onPressed: () => library.toggleFavAlbum(detail),
           ),
@@ -375,68 +395,73 @@ class ArtistScreen extends StatelessWidget {
       future: context.read<QishuiService>().artistDetail(artist.id),
       builder: (context, snap) {
         if (snap.connectionState == ConnectionState.waiting) {
-          return const Scaffold(
-              body: Center(child: CircularProgressIndicator()));
+          return const Scaffold(body: _DetailSkeleton());
         }
         if (snap.hasError) {
           return Scaffold(
             appBar: AppBar(),
-            body: const Center(child: Text('加载失败，请检查网络')),
+            body: const EmptyState(
+              '加载失败，请检查网络',
+              icon: Icons.cloud_off_outlined,
+            ),
           );
         }
         final (info, tracks, albums) = snap.data!;
         return Scaffold(
-          appBar: AppBar(title: Text(info.name.isNotEmpty ? info.name : artist.name)),
+          appBar: AppBar(
+            title: Text(info.name.isNotEmpty ? info.name : artist.name),
+          ),
           // 宽屏自适应：内容限宽居中（头部信息量小，不做双栏），
           // 专辑网格按卡片最大宽自动增列
           body: ConstrainedCenter(
             maxWidth: Breakpoints.listMaxWidth,
             child: CustomScrollView(
-            slivers: [
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Row(
-                    children: [
-                      CoverImage(
-                        cover: info.avatar ?? artist.avatar,
-                        width: 84,
-                        height: 84,
-                        radius: 42,
-                      ),
-                      const SizedBox(width: 16),
-                      Expanded(
-                        child: Text(info.name,
-                            style: Theme.of(context).textTheme.headlineSmall),
-                      ),
-                    ],
+              slivers: [
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Row(
+                      children: [
+                        CoverImage(
+                          cover: info.avatar ?? artist.avatar,
+                          width: 84,
+                          height: 84,
+                          radius: 42,
+                        ),
+                        const SizedBox(width: 16),
+                        Expanded(
+                          child: Text(
+                            info.name,
+                            style: Theme.of(context).textTheme.headlineSmall,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-              ),
-              const SliverToBoxAdapter(child: SectionHeader('热门歌曲')),
-              SliverList.builder(
-                itemCount: tracks.length,
-                itemBuilder: (context, i) => TrackTile(
-                  track: tracks[i],
-                  rank: i + 1,
-                  onTap: () =>
-                      context.read<PlayerService>().playQueue(tracks, i),
+                const SliverToBoxAdapter(child: SectionHeader('热门歌曲')),
+                SliverList.builder(
+                  itemCount: tracks.length,
+                  itemBuilder: (context, i) => TrackTile(
+                    track: tracks[i],
+                    rank: i + 1,
+                    onTap: () =>
+                        context.read<PlayerService>().playQueue(tracks, i),
+                  ),
                 ),
-              ),
-              if (albums.isNotEmpty) ...[
-                const SliverToBoxAdapter(child: SectionHeader('热门专辑')),
-                SliverPadding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  sliver: SliverGrid(
-                    gridDelegate:
-                        const SliverGridDelegateWithMaxCrossAxisExtent(
-                      maxCrossAxisExtent: Breakpoints.cardMaxExtent,
-                      mainAxisSpacing: 14,
-                      crossAxisSpacing: 14,
-                      childAspectRatio: 0.85,
-                    ),
-                    delegate: SliverChildBuilderDelegate(
-                      (context, i) {
+                if (albums.isNotEmpty) ...[
+                  const SliverToBoxAdapter(child: SectionHeader('热门专辑')),
+                  SliverPadding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    sliver: SliverGrid(
+                      gridDelegate:
+                          const SliverGridDelegateWithMaxCrossAxisExtent(
+                            maxCrossAxisExtent: Breakpoints.cardMaxExtent,
+                            mainAxisSpacing: 14,
+                            crossAxisSpacing: 14,
+                            childAspectRatio: 0.85,
+                          ),
+                      delegate: SliverChildBuilderDelegate((context, i) {
                         final a = albums[i];
                         return InkWell(
                           onTap: () => Navigator.push(
@@ -451,23 +476,148 @@ class ArtistScreen extends StatelessWidget {
                               AspectRatio(
                                 aspectRatio: 1,
                                 child: CoverImage(
-                                    cover: a.cover, radius: 12, small: false),
+                                  cover: a.cover,
+                                  radius: 12,
+                                  small: false,
+                                ),
                               ),
                               const SizedBox(height: 6),
-                              Text(a.name,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis),
+                              Text(
+                                a.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
                             ],
                           ),
                         );
-                      },
-                      childCount: albums.length,
+                      }, childCount: albums.length),
                     ),
                   ),
-                ),
+                ],
+                const SliverToBoxAdapter(child: SizedBox(height: 16)),
               ],
-              const SliverToBoxAdapter(child: SizedBox(height: 16)),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// P1：详情页骨架屏。布局与 _DetailScaffold 的真实结构一一对应
+// （沉浸头 + 播放全部行 + 曲目行），首屏加载时不再「转圈 → 内容
+// 整页跳出来」。
+class _DetailSkeleton extends StatelessWidget {
+  const _DetailSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: EdgeInsets.zero,
+      children: [
+        // 头部：封面块 + 右侧两行标题
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 76, 16, 12),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              const SkeletonBox(width: 118, height: 118, radius: 12),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: const [
+                    SkeletonBox(height: 22, width: 180),
+                    SizedBox(height: 10),
+                    SkeletonBox(height: 14, width: 120),
+                    SizedBox(height: 10),
+                    SkeletonBox(height: 12, width: 90),
+                  ],
+                ),
+              ),
             ],
+          ),
+        ),
+        // 播放全部按钮行
+        const Padding(
+          padding: EdgeInsets.fromLTRB(16, 10, 16, 4),
+          child: SkeletonBox(height: 40, width: 168, radius: 20),
+        ),
+        const SizedBox(height: 8),
+        // 曲目行：结构与 TrackTile 同高，骨架 6 行足够铺满首屏
+        const SkeletonGroup(count: 6, height: 64),
+      ],
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// P2：详情页折叠头。用 LayoutBuilder 读当前布局高度反推滚动 offset，
+/// 接 [scrollCollapseProgress] 得到 0..1 的折叠进度：头图内容随进度
+/// 淡出并向下轻移，滚动到底时不与列表抢视线。
+///
+/// 标题刻意不在动效里：SliverAppBar 自带的 title 负责常驻标题，若再
+/// 淡一次会在 pinned 状态下出现「先消失再出现」的闪跳。
+class _CollapsingHeader extends StatelessWidget {
+  final double expandedHeight;
+  final ColorScheme scheme;
+  final Widget child;
+  const _CollapsingHeader({
+    required this.expandedHeight,
+    required this.scheme,
+    required this.child,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    // SliverAppBar 收起时 flexibleSpace 的高度从 expandedHeight 一路缩到
+    // toolbar 高度（kToolbarHeight + statusBar），差值即已滚出去的距离。
+    final toolbarHeight = kToolbarHeight + MediaQuery.paddingOf(context).top;
+    final scrollable = math.max(0.0, expandedHeight - toolbarHeight - 8);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final progress = scrollable <= 0
+            ? 0.0
+            : ((expandedHeight - constraints.maxHeight) / scrollable).clamp(
+                0.0,
+                1.0,
+              );
+        // 进度只用于「淡出 + 下沉」两件事，collapse 阈值取这个 scrollable
+        // 距离本身，把 progress 归一化到同样的 0..1。
+        final fade =
+            1 -
+            scrollCollapseProgress(
+              offset: scrollable * progress,
+              collapseDistance: scrollable,
+            );
+        return ColoredBox(
+          color: scheme.surface,
+          child: ShaderMask(
+            // 收起时整块头图按进度淡出，底部再叠一层柔和过渡，避免硬切。
+            shaderCallback: (bounds) => LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: const [Colors.white, Colors.white, Colors.transparent],
+              stops: const [0.0, 0.72, 1.0],
+            ).createShader(bounds),
+            blendMode: BlendMode.dstIn,
+            child: Opacity(
+              opacity: fade,
+              child: Transform.translate(
+                offset: Offset(0, 12 * progress),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [scheme.primaryContainer, scheme.surface],
+                    ),
+                  ),
+                  child: child,
+                ),
+              ),
             ),
           ),
         );

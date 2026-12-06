@@ -7,6 +7,8 @@ import '../services/player_service.dart';
 import '../widgets/account_section.dart';
 import '../widgets/cover_image.dart';
 import '../widgets/track_tile.dart';
+import '../widgets/empty_state.dart';
+import '../widgets/interactions.dart';
 import 'detail_screens.dart';
 
 /// 我的：本地收藏 / 自建歌单 / 历史（游客态全部本地数据）
@@ -71,7 +73,12 @@ class _FavTracksTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final library = context.watch<LibraryService>();
     final tracks = library.favoriteTracks;
-    if (tracks.isEmpty) return const Center(child: Text('还没有收藏的歌曲'));
+    if (tracks.isEmpty) {
+      return const EmptyState(
+        '还没有收藏的歌曲',
+        icon: Icons.favorite_border,
+      );
+    }
     return Column(
       children: [
         ListTile(
@@ -82,9 +89,15 @@ class _FavTracksTab extends StatelessWidget {
         Expanded(
           child: ListView.builder(
             itemCount: tracks.length,
-            itemBuilder: (context, i) => TrackTile(
-              track: tracks[i],
-              onTap: () => context.read<PlayerService>().playQueue(tracks, i),
+            // P2：进场错峰。ListView.builder 懒加载只渲染可见行，
+            // 每行只付一次 180ms 的 opacity/translate，滚动到新行才
+            // 显现，不造成整表一次重绘。
+            itemBuilder: (context, i) => StaggerIn(
+              index: i,
+              child: TrackTile(
+                track: tracks[i],
+                onTap: () => context.read<PlayerService>().playQueue(tracks, i),
+              ),
             ),
           ),
         ),
@@ -99,7 +112,8 @@ class _FavCollectionsTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final library = context.watch<LibraryService>();
     if (library.favoritePlaylists.isEmpty && library.favoriteAlbums.isEmpty) {
-      return const Center(child: Text('还没有收藏的歌单或专辑'));
+      return const EmptyState('还没有收藏的歌单或专辑',
+      icon: Icons.collections_bookmark_outlined);
     }
     return ListView(
       children: [
@@ -151,7 +165,7 @@ class _MyPlaylistsTab extends StatelessWidget {
         onPressed: () => _create(context),
       ),
       body: library.myPlaylists.isEmpty
-          ? const Center(child: Text('还没有本地歌单'))
+          ? const EmptyState('还没有本地歌单', icon: Icons.queue_music_outlined)
           : ListView.builder(
               itemCount: library.myPlaylists.length,
               itemBuilder: (context, i) {
@@ -235,7 +249,8 @@ class LocalPlaylistScreen extends StatelessWidget {
           ),
           Expanded(
             child: tracks.isEmpty
-                ? const Center(child: Text('歌单是空的，从歌曲菜单里添加'))
+                ? const EmptyState('歌单是空的，从歌曲菜单里添加',
+      icon: Icons.playlist_add)
                 : ListView.builder(
                     itemCount: tracks.length,
                     itemBuilder: (context, i) => Dismissible(
@@ -270,7 +285,7 @@ class _HistoryTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final library = context.watch<LibraryService>();
     final tracks = library.history;
-    if (tracks.isEmpty) return const Center(child: Text('还没有播放历史'));
+    if (tracks.isEmpty) return const EmptyState('还没有播放历史', icon: Icons.history);
     return Column(
       children: [
         ListTile(
@@ -281,9 +296,15 @@ class _HistoryTab extends StatelessWidget {
         Expanded(
           child: ListView.builder(
             itemCount: tracks.length,
-            itemBuilder: (context, i) => TrackTile(
-              track: tracks[i],
-              onTap: () => context.read<PlayerService>().playQueue(tracks, i),
+            // P2：进场错峰。ListView.builder 懒加载只渲染可见行，
+            // 每行只付一次 180ms 的 opacity/translate，滚动到新行才
+            // 显现，不造成整表一次重绘。
+            itemBuilder: (context, i) => StaggerIn(
+              index: i,
+              child: TrackTile(
+                track: tracks[i],
+                onTap: () => context.read<PlayerService>().playQueue(tracks, i),
+              ),
             ),
           ),
         ),

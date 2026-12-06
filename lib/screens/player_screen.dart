@@ -15,6 +15,7 @@ import '../services/player_service.dart';
 import '../services/settings_service.dart';
 import '../widgets/cover_image.dart';
 import '../widgets/download_button.dart';
+import '../widgets/empty_state.dart';
 import '../widgets/fresh_pager.dart';
 import '../widgets/seek_bar.dart';
 import '../widgets/track_badges.dart';
@@ -51,7 +52,11 @@ class FreshPlayer extends StatelessWidget {
       return Scaffold(
         // 空队列兜底页同样不挂「新鲜模式」字样（用户口径一致）
         appBar: AppBar(),
-        body: const Center(child: Text('暂无播放队列')),
+        body: const EmptyState(
+          '暂无播放队列',
+          icon: Icons.queue_music_outlined,
+          hint: '去发现或搜索点一首，就能开始播放',
+        ),
       );
     }
     final pager = FreshPager(
@@ -548,7 +553,12 @@ class DesktopPlayer extends StatelessWidget {
     final player = context.watch<PlayerService>();
     final track = embedded ? player.recommendCurrentTrack : player.currentTrack;
     if (track == null) {
-      return const Scaffold(body: Center(child: Text('暂无播放内容')));
+      return const Scaffold(
+        body: EmptyState(
+          '暂无播放内容',
+          icon: Icons.music_note_outlined,
+        ),
+      );
     }
     final seo = embedded
         ? (player.recommendIsActive ? player.currentSeo : null) ??
@@ -968,7 +978,11 @@ class LyricListState extends State<LyricList> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     if (widget.lines.isEmpty) {
-      return const Center(child: Text('暂无歌词'));
+      return const EmptyState(
+        '暂无歌词',
+        icon: Icons.lyrics_outlined,
+        hint: '这首歌没有可显示的歌词',
+      );
     }
     return ListView.builder(
       controller: _controller,
@@ -1085,7 +1099,10 @@ class CommentsList extends StatelessWidget {
         const Divider(height: 1),
         Expanded(
           child: comments.isEmpty
-              ? const Center(child: Text('暂无评论'))
+              ? const EmptyState(
+                  '暂无评论',
+                  icon: Icons.comment_outlined,
+                )
               : ListView.separated(
                   itemCount: comments.length,
                   separatorBuilder: (_, _) => const Divider(height: 1),

@@ -10,6 +10,8 @@ import '../services/library_service.dart';
 import '../services/player_service.dart';
 import '../services/qishui_service.dart';
 import '../widgets/cover_image.dart';
+import '../widgets/empty_state.dart';
+import '../widgets/skeleton.dart';
 import '../widgets/track_tile.dart';
 import 'detail_screens.dart';
 
@@ -341,7 +343,9 @@ class _SearchScreenState extends State<SearchScreen>
               child: _buildBrowse(library),
             )
           : _platform == null
-              ? const Center(child: CircularProgressIndicator())
+              // 首屏取平台信息（client_token/UA）时的全屏等待：
+              // 骨架屏先行，避免整页一根转圈的「卡死感」。
+              ? const SkeletonList()
               : ConstrainedCenter(
                   maxWidth: Breakpoints.searchMaxWidth,
                   child: TabBarView(
@@ -409,22 +413,19 @@ class _SearchScreenState extends State<SearchScreen>
     required Widget Function(BuildContext, int) itemBuilder,
   }) {
     if (st.loading && st.items.isEmpty) {
-      return const Center(child: CircularProgressIndicator());
+      // 骨架屏而非转圈：先给出与真实版式一致的轮廓再刷数据
+      return const SkeletonList();
     }
     if (st.failed && st.items.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text('加载失败，请检查网络'),
-            const SizedBox(height: 12),
-            FilledButton(onPressed: retry, child: const Text('重试')),
-          ],
-        ),
+      return EmptyState(
+        '加载失败，请检查网络',
+        icon: Icons.cloud_off_outlined,
+        actionLabel: '重试',
+        onAction: retry,
       );
     }
     if (st.loaded && st.items.isEmpty) {
-      return Center(child: Text(emptyText));
+      return EmptyState(emptyText, icon: Icons.search_off_outlined);
     }
     return ListView.builder(
       controller: controller,

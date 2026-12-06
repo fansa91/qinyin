@@ -25,6 +25,7 @@ import 'services/play_resolver.dart';
 import 'services/player_service.dart';
 import 'services/qishui_service.dart';
 import 'services/settings_service.dart';
+import 'widgets/interactions.dart';
 import 'widgets/mini_player.dart';
 
 void main() async {
@@ -154,6 +155,11 @@ class QinyinApp extends StatelessWidget {
                     ),
                   }
                 : null,
+            // P2：全 App 统一滚动物理与边缘回弹。
+            // 桌面/宽窗口不希望出现橡皮筋回弹（跳眼），移动端保留 iOS
+            // 式 Bouncing：scrollBehavior 按平台给出，不改各页自身
+            // 已显式声明的 physics（ListView 里写死的优先）。
+            scrollBehavior: const AppScrollBehavior(),
             home: const AppShell(),
             routes: {
               '/player': (_) => const PlayerScreen(),
@@ -452,6 +458,7 @@ class _AppShellState extends State<AppShell> {
                               style: TextStyle(fontSize: 12),
                             ),
                           ),
+
                         const _SideHeader('收藏的歌单和专辑'),
                         _SideItem(
                           icon: Icons.collections_bookmark_outlined,

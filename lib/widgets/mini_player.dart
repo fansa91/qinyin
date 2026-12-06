@@ -5,6 +5,8 @@ import '../core/utils.dart';
 import '../services/player_service.dart';
 import '../services/play_queue.dart';
 import 'cover_image.dart';
+import 'interactions.dart';
+import 'playing_ornament.dart';
 import 'seek_bar.dart';
 import 'track_badges.dart';
 
@@ -82,7 +84,22 @@ class MiniPlayer extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               child: Row(
                 children: [
-                  CoverImage(cover: track.cover, width: 44, height: 44),
+                  // 封面右下角叠播放律动（播放中才动）：给「正在播」
+                  // 一个不依赖文字的状态信号。播放条是全局常驻组件，
+                  // 这一处动态反馈的收益最高。
+                  Stack(
+                    children: [
+                      CoverImage(cover: track.cover, width: 44, height: 44),
+                      Positioned(
+                        right: 0,
+                        bottom: 0,
+                        child: PlayingOrnament(
+                          playing: player.playing,
+                          loading: player.loading,
+                        ),
+                      ),
+                    ],
+                  ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
@@ -101,32 +118,46 @@ class MiniPlayer extends StatelessWidget {
                     ),
                   ),
                   if (fullBar) ...[
+                    // P2：全 App 最高频的三个键上「按下缩小」，给"点到了"
+                    // 一个即时视觉确认。只把 icon 换成 PressIcon（TapScale
+                    // 的纯视觉变体，不带 onTap），点击/焦点/ink 全部留在
+                    // IconButton 上——布局、semantics、既有 layout 测试
+                    // 零影响。
                     IconButton(
-                      icon: const Icon(Icons.skip_previous),
+                      icon: const PressIcon(
+                        child: Icon(Icons.skip_previous),
+                      ),
+                      tooltip: '上一首',
                       onPressed: player.prev,
                     ),
                   ],
                   IconButton(
-                    icon: Icon(player.loading
-                        ? Icons.hourglass_top
-                        : player.playing
-                            ? Icons.pause_circle_filled
-                            : Icons.play_circle_filled),
+                    icon: PressIcon(
+                      child: Icon(player.loading
+                          ? Icons.hourglass_top
+                          : player.playing
+                              ? Icons.pause_circle_filled
+                              : Icons.play_circle_filled),
+                    ),
                     iconSize: 34,
+                    tooltip: player.playing ? '暂停' : '播放',
                     onPressed: player.toggle,
                   ),
                   IconButton(
-                    icon: const Icon(Icons.skip_next),
+                    icon: const PressIcon(child: Icon(Icons.skip_next)),
+                    tooltip: '下一首',
                     onPressed: player.next,
                   ),
                   if (fullBar) ...[
                     IconButton(
                       tooltip: player.mode.label,
-                      icon: Icon(switch (player.mode.name) {
-                        'shuffle' => Icons.shuffle,
-                        'single' => Icons.repeat_one,
-                        _ => Icons.repeat,
-                      }),
+                      icon: PressIcon(
+                        child: Icon(switch (player.mode.name) {
+                          'shuffle' => Icons.shuffle,
+                          'single' => Icons.repeat_one,
+                          _ => Icons.repeat,
+                        }),
+                      ),
                       onPressed: player.cycleMode,
                     ),
                     SizedBox(

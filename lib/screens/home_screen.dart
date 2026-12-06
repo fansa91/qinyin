@@ -8,6 +8,8 @@ import '../services/qishui_service.dart';
 import '../widgets/cover_image.dart';
 import '../widgets/section_header.dart';
 import '../widgets/track_tile.dart';
+import '../widgets/empty_state.dart';
+import '../widgets/skeleton.dart';
 import 'detail_screens.dart';
 import 'radio_screen.dart';
 
@@ -80,21 +82,14 @@ class _HomeScreenState extends State<HomeScreen> {
       future: _future,
       builder: (context, snap) {
         if (snap.connectionState == ConnectionState.waiting) {
-          return const Center(child: CircularProgressIndicator());
+          return const SkeletonList();
         }
         if (snap.hasError) {
-          return Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Text('加载失败，请检查网络'),
-                const SizedBox(height: 12),
-                FilledButton(
-                  onPressed: () => setState(() => _future = _load()),
-                  child: const Text('重试'),
-                ),
-              ],
-            ),
+          return EmptyState(
+            '加载失败，请检查网络',
+            icon: Icons.cloud_off_outlined,
+            actionLabel: '重试',
+            onAction: () => setState(() => _future = _load()),
           );
         }
         final feed = snap.data!;
@@ -343,7 +338,11 @@ class _MorePlaylistsScreenState extends State<MorePlaylistsScreen> {
               child: Center(
                 child: _hasMore
                     ? (_loading
-                        ? const CircularProgressIndicator()
+                        ? const SizedBox(
+                            width: 22,
+                            height: 22,
+                            child: CircularProgressIndicator(strokeWidth: 2.5),
+                          )
                         : TextButton(
                             onPressed: _loadMore,
                             child: const Text('加载更多'),

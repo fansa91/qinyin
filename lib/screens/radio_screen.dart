@@ -7,6 +7,8 @@ import '../services/player_service.dart';
 import '../services/qishui_service.dart';
 import '../widgets/cover_image.dart';
 import '../widgets/track_tile.dart';
+import '../widgets/empty_state.dart';
+import '../widgets/skeleton.dart';
 
 /// 电台页：曲目流（接口无分页 cursor，取回多少播多少）
 class RadioScreen extends StatelessWidget {
@@ -21,10 +23,11 @@ class RadioScreen extends StatelessWidget {
         future: context.read<QishuiService>().radioTracks(radio.id),
         builder: (context, snap) {
           if (snap.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
+            return const SkeletonList();
           }
           if (snap.hasError) {
-            return const Center(child: Text('加载失败，请检查网络'));
+            return const EmptyState('加载失败，请检查网络',
+                icon: Icons.cloud_off_outlined);
           }
           final tracks = snap.data ?? const [];
           // 宽屏自适应：内容限宽居中，曲目列表不拉满整窗

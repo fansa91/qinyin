@@ -166,7 +166,16 @@ void main() {
     expect(pager.controller?.page, 1, reason: '初始应停在推荐流页');
 
     // 右滑 → 歌词页（page=0），且不切歌
-    await tester.fling(horizontalPager().first, const Offset(500, 0), 1200);
+    // 起点取封面中心而不是横向分页中心：P0-3 头图加高后，
+    // 分页几何中心正落在控制行的 SeekBar 上，从那里 fling 会被
+    // 进度条的手势竞争吃掉（用户真实滑的是封面，不是进度条）。
+    final cover = tester.getRect(find.byWidgetPredicate(
+        (w) => w is CoverImage && (w.width ?? 0) > 100));
+    await tester.dragFrom(
+        cover.topLeft + const Offset(40, 40), const Offset(200, 0));
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 80));
+    }
     await pumpFrames(tester);
     expect(tester.widget<PageView>(horizontalPager().first).controller?.page,
         0,
@@ -351,14 +360,20 @@ void main() {
       expect(tester.takeException(), isNull,
           reason: '$logical 宽下推荐页不应有溢出/框架异常');
 
-      // 大封面为正方形（1:1），边长不超页宽（左右各 20 内边距）
+      // 大封面为正方形（1:1）；P0-3 沉浸头图改边到边：左右溢出
+      // 抵消外层 20px 内边距，故宽度可达页宽（原「限宽至页宽-40」
+      // 的断言随之放宽到页宽）。
       final bigCover = find.byWidgetPredicate(
           (w) => w is CoverImage && (w.height ?? 0) > 100);
       expect(bigCover, findsWidgets);
       final coverSize = tester.getSize(bigCover.first);
       expect((coverSize.width - coverSize.height).abs(), lessThan(0.5),
           reason: '封面宽高比应为 1:1（原定高全宽会压扁）');
-      expect(coverSize.width, lessThanOrEqualTo(logical.width - 40 + 0.5));
+      expect(coverSize.width, lessThanOrEqualTo(logical.width + 0.5));
+      // 边到边：封面左边缘贴屏左缘（原居中封面左缘 = 20）
+      final coverLeft = tester.getTopLeft(bigCover.first).dx;
+      expect(coverLeft, lessThan(1.0),
+          reason: '沉浸头图应边到边（抵消 20px 侧内边距）');
 
       // 歌名上方的现行歌词预览行（带中文引号的整行）已删除
       expect(find.text('“一行歌词”'), findsNothing,

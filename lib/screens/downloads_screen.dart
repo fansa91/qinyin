@@ -5,6 +5,7 @@ import '../core/responsive.dart';
 import '../models/models.dart';
 import '../services/download_service.dart';
 import '../services/player_service.dart';
+import '../widgets/empty_state.dart';
 
 /// 下载管理：多选删除、进度显示、点按播放本地文件。
 /// 每条记录按实际结果标注标签状态（已写/未写/写失败）。
@@ -24,7 +25,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
     final downloads = context.watch<DownloadService>();
     final records = downloads.records;
     final Widget body = records.isEmpty && downloads.tasks.isEmpty
-        ? const Center(child: Text('还没有下载的歌曲'))
+        ? const EmptyState('还没有下载的歌曲', icon: Icons.download_outlined)
         : ListView(
             children: [
               for (final entry in downloads.tasks.entries)

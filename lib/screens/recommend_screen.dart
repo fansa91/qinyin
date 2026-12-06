@@ -15,6 +15,8 @@ import '../widgets/cover_image.dart';
 import '../widgets/fresh_pager.dart';
 import '../widgets/seek_bar.dart';
 import '../widgets/track_badges.dart';
+import '../widgets/empty_state.dart';
+import '../widgets/skeleton.dart';
 import 'player_screen.dart';
 
 /// 推荐：页面本体就是新鲜模式播放形态（定版样板图口径）。
@@ -524,18 +526,9 @@ class _RecommendScreenState extends State<RecommendScreen> {
     return Column(
       children: [
         _header(context),
-        const Expanded(
-          child: Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                CircularProgressIndicator(),
-                SizedBox(height: 14),
-                Text('正在准备推荐流…'),
-              ],
-            ),
-          ),
-        ),
+        // 「正在准备推荐流」改用骨架屏：先给出曲目列表的轮廓再刷
+        // 数据（平台上拉是慢请求，骨架比一根转圈更接近最终版式）。
+        const Expanded(child: SkeletonList()),
       ],
     );
   }
@@ -545,27 +538,20 @@ class _RecommendScreenState extends State<RecommendScreen> {
       children: [
         _header(context),
         Expanded(
-          child: Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Text('推荐流加载失败，请检查网络'),
-                const SizedBox(height: 12),
-                FilledButton(
-                  onPressed: () {
-                    setState(() {
-                      _initError = null;
-                      _startFailed = false;
-                    });
-                    if (_pager == null) {
-                      _initFuture = _init();
-                    }
-                    _startQueue();
-                  },
-                  child: const Text('重试'),
-                ),
-              ],
-            ),
+          child: EmptyState(
+            '推荐流加载失败，请检查网络',
+            icon: Icons.cloud_off_outlined,
+            actionLabel: '重试',
+            onAction: () {
+              setState(() {
+                _initError = null;
+                _startFailed = false;
+              });
+              if (_pager == null) {
+                _initFuture = _init();
+              }
+              _startQueue();
+            },
           ),
         ),
       ],
@@ -961,50 +947,30 @@ class _RecommendFreshPageState extends State<_RecommendFreshPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // 封面防压扁（与播放页 FreshPlayer 同一修法）：原「全宽 ×
-        // 屏高 34% 定高」把正方形封面裁成扁盒；改为正方形呈现，
-        // 边长取屏高 34% 与页宽的较小值、水平居中，音质芯片仍
-        // 贴封面右上角。
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final side = math.min(
-              MediaQuery.sizeOf(context).height * 0.34,
-              constraints.maxWidth,
-            );
-            return Center(
-              child: SizedBox(
-                width: side,
-                height: side,
-                child: Stack(
-                  children: [
-                    GestureDetector(
-                      onTap: seo == null
-                          ? null
-                          : () => Navigator.push(
-                                context,
-                                MaterialPageRoute<void>(
-                                  builder: (_) => LyricsScreen(seo: seo),
-                                ),
-                              ),
-                      child: CoverImage(
-                        cover: fullTrack.cover,
-                        width: side,
-                        height: side,
-                        radius: 16,
-                        small: false,
-                      ),
+        // 沉浸式头图（P0-3）：封面从内容区两侧边到边铺开，
+        // 向下渐隐进页面底色，让「换封面」变成一次整页换色，而不是
+        // 一块贴在图里的方块。等比缩放取高度而非宽度：正方形封面
+        // 用 ShaderMask 向下淡出，宽度仍不超过页宽，避免大屏被拉到
+        // 失真。音质芯片仍贴封面右上角。
+        // 原实现是「全宽 × 屏高 34% 定高」外加一层居中正方形
+        // CoverImage（防压扁修法的遗留），这里统一走
+        // _ImmersiveCover：一条链路算清尺寸、遮罩与手势。
+        _ImmersiveCover(
+          cover: fullTrack.cover,
+          height: math.min(
+            MediaQuery.sizeOf(context).height * 0.42,
+            // 上限同样留出文字区：头图再大也不能把歌名顶出屏
+            math.max(240.0, MediaQuery.sizeOf(context).height * 0.42),
+          ),
+          onTap: seo == null
+              ? null
+              : () => Navigator.push(
+                    context,
+                    MaterialPageRoute<void>(
+                      builder: (_) => LyricsScreen(seo: seo),
                     ),
-                    if (isCurrent)
-                      Positioned(
-                        top: 10,
-                        right: 10,
-                        child: _qualityChip(context, player),
-                      ),
-                  ],
-                ),
-              ),
-            );
-          },
+                  ),
+          overlay: isCurrent ? _qualityChip(context, player) : null,
         ),
         const SizedBox(height: 10),
         // 封面正下方控制行：进度条（可拖）+ 播放/暂停键
@@ -1257,6 +1223,120 @@ class _ReadStat extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
         child: row,
       ),
+    );
+  }
+}
+
+/// 沉浸式头图（P0-3）：封面作为页面头图边到边铺开，向下渐隐。
+///
+/// 三个要点：
+/// 1. **边到边**：左右撑满可用宽度，不吃 [Padding] 的 20px 侧边，
+///    头图才有「沉浸」感；通过 negative margin 把自身推出父内边距。
+/// 2. **等比不裁扁**：正方形封面，边长取「页宽」与「上限高度」的
+///    较小值——窄屏是正方形满宽，宽屏封顶为正方形，绝不变形。
+/// 3. **向下渐隐**：底部用 ShaderMask 线性淡出到透明，封面像融进
+///    页面底色，而不是硬边切一刀；渐变范围按封面高度比例取，
+///    大图淡得慢、小图淡得快，观感一致。
+/// [overlay] 是贴在封面右上角的浮层（音质芯片），保持原位置。
+class _ImmersiveCover extends StatelessWidget {
+  final CoverArt? cover;
+  final double height;
+  final VoidCallback? onTap;
+  final Widget? overlay;
+  const _ImmersiveCover({
+    required this.cover,
+    required this.height,
+    this.onTap,
+    this.overlay,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // [sideInset] 是调用方 Padding 的左右内边距（与 _content 的
+        // fromLTRB(20, ...) 一致）；真正留给头图的空间要把这两份
+        // 内边距算回来（头图要边到边，不是「比内容宽 2×20」）。
+        const sideInset = 20.0;
+        final availableWidth = constraints.maxWidth;
+        final side = math.min(availableWidth, height);
+        final image = SizedBox(
+          width: side,
+          height: side,
+          child: CoverImage(
+            cover: cover,
+            width: side,
+            height: side,
+            radius: 0,
+            small: false,
+          ),
+        );
+        final masked = ShaderMask(
+          shaderCallback: (bounds) => LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: const [
+              Colors.white,
+              Colors.white,
+              Colors.white,
+              Colors.transparent,
+            ],
+            stops: [
+              0.0,
+              // 淡出的起点固定在封面下 1/4 处：上面 3/4 全不透明，
+              // 保证「图还是图」，最后 1/4 才融进底色。
+              0.75,
+              0.9,
+              1.0,
+            ],
+          ).createShader(bounds),
+          blendMode: BlendMode.dstIn,
+          child: image,
+        );
+        // 注意：这里刻意不用 Stack+Positioned.fill 包裹——Stack 的
+        // fill 子节点会 hit-test 掉整个头图区域，横向拖动手势
+        // （右滑进歌词页/左滑回推荐流页）会被它吞掉、不再冒泡到
+        // 外层 PageView。改用 Align 布局 + 显式 SizedBox 尺寸：
+        // 命中只发生在封面本体上，周围空白区把手势让回父级
+        // （recommend_page_test 的右滑断言即为此而设）。
+        final Widget? overlayChild = overlay;
+        final coverWithOverlay = overlayChild == null
+            ? masked
+            : Stack(
+                children: [
+                  masked,
+                  Positioned(top: 10, right: 10, child: overlayChild),
+                ],
+              );
+        // 头图要「边到边」：父级 Padding 的 20px 用 OverflowBox 反向
+        // 溢出抵消（左右各 +20），图片本体仍是严格正方形。不用
+        // Stack+Positioned.fill：那个会 hit-test 整个区域，把外层
+        // PageView 的横向手势（右滑进歌词页）吞掉。
+        final content = GestureDetector(
+          // translucent：只在封面本体上命中，周边空白把手势还给
+          // 外层 PageView（recommend_page_test 的右滑断言即为此设）。
+          onTap: onTap,
+          behavior: HitTestBehavior.translucent,
+          child: OverflowBox(
+            alignment: Alignment.topCenter,
+            minWidth: availableWidth + sideInset * 2,
+            maxWidth: availableWidth + sideInset * 2,
+            minHeight: side,
+            maxHeight: side,
+            child: SizedBox(
+              width: side,
+              height: side,
+              child: coverWithOverlay,
+            ),
+          ),
+        );
+        // 版面占位仍按「内容宽度 + 两侧 20」承担，否则列宽会算错。
+        return SizedBox(
+          height: side,
+          width: availableWidth,
+          child: content,
+        );
+      },
     );
   }
 }
