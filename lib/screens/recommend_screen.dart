@@ -49,10 +49,7 @@ import 'player_screen.dart';
 class RecommendScreen extends StatefulWidget {
   /// 当前是否被选中展示（IndexedStack 下靠它感知「进入本页」）
   final bool active;
-  const RecommendScreen({
-    super.key,
-    this.active = false,
-  });
+  const RecommendScreen({super.key, this.active = false});
 
   @override
   State<RecommendScreen> createState() => _RecommendScreenState();
@@ -144,10 +141,10 @@ class _RecommendScreenState extends State<RecommendScreen> {
       fetchRadioPage: service.radioTracksPage,
       radioIds: feed?.radios.map((r) => r.id).toList() ?? const [],
     )..prime(
-        playlists: feed?.playlists ?? const [],
-        mixCursor: feed?.mixCursor,
-        mixHasMore: feed?.mixHasMore ?? false,
-      );
+      playlists: feed?.playlists ?? const [],
+      mixCursor: feed?.mixCursor,
+      mixHasMore: feed?.mixHasMore ?? false,
+    );
   }
 
   Future<void> _init() async {
@@ -221,16 +218,16 @@ class _RecommendScreenState extends State<RecommendScreen> {
       final ok = await _loadFirstPage();
       if (!mounted) return;
       if (!ok) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('刷新失败，已保留当前内容')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('刷新失败，已保留当前内容')));
         return;
       }
       await context.read<PlayerService>().startRecommendSession(
-            List.of(_tracks),
-            0,
-            loadMore: _fetchNext,
-          );
+        List.of(_tracks),
+        0,
+        loadMore: _fetchNext,
+      );
     } finally {
       _refreshing = false;
       if (mounted) setState(() {});
@@ -253,9 +250,9 @@ class _RecommendScreenState extends State<RecommendScreen> {
       final ok = await _loadFirstPage();
       if (!mounted) return;
       if (!ok) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('场景切换失败，已保留当前内容')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('场景切换失败，已保留当前内容')));
         return;
       }
       final player = context.read<PlayerService>();
@@ -286,9 +283,9 @@ class _RecommendScreenState extends State<RecommendScreen> {
   }
 
   RecommendEnter _decide(PlayerService player) => decideRecommendEnter(
-        sessionHasContent: player.recommendHasContent,
-        mainHasContent: player.mainHasContent,
-      );
+    sessionHasContent: player.recommendHasContent,
+    mainHasContent: player.mainHasContent,
+  );
 
   void _onEnter() {
     if (_enterHandled) return;
@@ -405,10 +402,8 @@ class _RecommendScreenState extends State<RecommendScreen> {
                 // 绑定推荐会话视图（隔离）：页面/下标/切歌都只动
                 // 推荐会话自己，不读主队列
                 session: PlayerSession.recommend,
-                pageBuilder: (context, track, i) => _RecommendFreshPage(
-                  track: track,
-                  index: i,
-                ),
+                pageBuilder: (context, track, i) =>
+                    _RecommendFreshPage(track: track, index: i),
               ),
               // 右侧页指示点（窗口化：以当前页为中心最多 9 个）
               Positioned(
@@ -477,9 +472,11 @@ class _RecommendScreenState extends State<RecommendScreen> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Icons.music_note,
-                      size: 44,
-                      color: Theme.of(context).colorScheme.primary),
+                  Icon(
+                    Icons.music_note,
+                    size: 44,
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
                   const SizedBox(height: 14),
                   const Text('正在播放其他内容', style: TextStyle(fontSize: 16)),
                   const SizedBox(height: 6),
@@ -489,9 +486,8 @@ class _RecommendScreenState extends State<RecommendScreen> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color:
-                                Theme.of(context).colorScheme.onSurfaceVariant,
-                          ),
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
                     ),
                   const SizedBox(height: 6),
                   const Text(
@@ -502,8 +498,9 @@ class _RecommendScreenState extends State<RecommendScreen> {
                   ),
                   const SizedBox(height: 18),
                   FilledButton.icon(
-                    onPressed:
-                        _starting ? null : () => _startQueue(force: true),
+                    onPressed: _starting
+                        ? null
+                        : () => _startQueue(force: true),
                     icon: _starting
                         ? const SizedBox(
                             width: 16,
@@ -568,8 +565,8 @@ class _RecommendScreenState extends State<RecommendScreen> {
     final columns = windowWidth >= Breakpoints.expanded
         ? 5
         : windowWidth >= Breakpoints.medium
-            ? 4
-            : 3;
+        ? 4
+        : 3;
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -651,11 +648,10 @@ class _RecommendScreenState extends State<RecommendScreen> {
                       player.recommendLoading
                           ? Icons.hourglass_top
                           : player.recommendPlaying
-                              ? Icons.pause
-                              : Icons.play_arrow,
+                          ? Icons.pause
+                          : Icons.play_arrow,
                     ),
-                    onPressed:
-                        items.isEmpty ? null : player.toggleRecommend,
+                    onPressed: items.isEmpty ? null : player.toggleRecommend,
                   ),
                 ),
                 Flexible(
@@ -665,14 +661,19 @@ class _RecommendScreenState extends State<RecommendScreen> {
                     itemBuilder: (_, i) {
                       final t = items[i];
                       return ListTile(
-                        leading:
-                            CoverImage(cover: t.cover, width: 40, height: 40),
+                        leading: CoverImage(
+                          cover: t.cover,
+                          width: 40,
+                          height: 40,
+                        ),
                         title: Row(
                           children: [
                             Flexible(
-                              child: Text(t.name,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis),
+                              child: Text(
+                                t.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
                             ),
                             if (t.topQuality.isNotEmpty) ...[
                               const SizedBox(width: 6),
@@ -684,8 +685,11 @@ class _RecommendScreenState extends State<RecommendScreen> {
                             ],
                           ],
                         ),
-                        subtitle: Text(t.artistNames,
-                            maxLines: 1, overflow: TextOverflow.ellipsis),
+                        subtitle: Text(
+                          t.artistNames,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                         selected: i == player.recommendCurrentIndex,
                         onTap: () {
                           player.recommendJumpTo(i);
@@ -750,8 +754,8 @@ class RecommendHeader extends StatelessWidget {
     final subtitle = Text(
       '官方推荐流 · 游客版（登录后推荐更准）',
       style: Theme.of(context).textTheme.bodySmall?.copyWith(
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
-          ),
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
+      ),
     );
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 10, 8, 6),
@@ -763,20 +767,13 @@ class RecommendHeader extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 if (expanded) ...[
-                  Text('推荐',
-                      style: Theme.of(context).textTheme.headlineSmall),
+                  Text('推荐', style: Theme.of(context).textTheme.headlineSmall),
                   const SizedBox(height: 2),
                   subtitle,
-                  if (hasModes) ...[
-                    const SizedBox(height: 6),
-                    sceneChip,
-                  ],
+                  if (hasModes) ...[const SizedBox(height: 6), sceneChip],
                 ] else ...[
                   // 移动：场景 chip 占原标题位（页头主元素）
-                  if (hasModes) ...[
-                    sceneChip,
-                    const SizedBox(height: 4),
-                  ],
+                  if (hasModes) ...[sceneChip, const SizedBox(height: 4)],
                   subtitle,
                 ],
               ],
@@ -822,10 +819,7 @@ class RecommendHeader extends StatelessWidget {
 class _RecommendFreshPage extends StatefulWidget {
   final Track track;
   final int index;
-  const _RecommendFreshPage({
-    required this.track,
-    required this.index,
-  });
+  const _RecommendFreshPage({required this.track, required this.index});
 
   @override
   State<_RecommendFreshPage> createState() => _RecommendFreshPageState();
@@ -876,8 +870,9 @@ class _RecommendFreshPageState extends State<_RecommendFreshPage> {
     final scheme = Theme.of(context).colorScheme;
     final fullTrack = seo?.track ?? widget.track;
     final lines = seo?.lyricLines ?? const <LyricLine>[];
-    final lineIndex =
-        isCurrent ? lyricIndexAt(lines, player.recommendPosition) : -1;
+    final lineIndex = isCurrent
+        ? lyricIndexAt(lines, player.recommendPosition)
+        : -1;
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
       child: Column(
@@ -895,8 +890,10 @@ class _RecommendFreshPageState extends State<_RecommendFreshPage> {
           if (player.recommendError != null && isCurrent)
             Padding(
               padding: const EdgeInsets.only(top: 6),
-              child: Text(player.recommendError!,
-                  style: TextStyle(color: scheme.error, fontSize: 12)),
+              child: Text(
+                player.recommendError!,
+                style: TextStyle(color: scheme.error, fontSize: 12),
+              ),
             ),
         ],
       ),
@@ -924,11 +921,13 @@ class _RecommendFreshPageState extends State<_RecommendFreshPage> {
         const SizedBox(width: 4),
         IconButton.filled(
           iconSize: 26,
-          icon: Icon(player.recommendLoading
-              ? Icons.hourglass_top
-              : player.recommendPlaying
-                  ? Icons.pause
-                  : Icons.play_arrow),
+          icon: Icon(
+            player.recommendLoading
+                ? Icons.hourglass_top
+                : player.recommendPlaying
+                ? Icons.pause
+                : Icons.play_arrow,
+          ),
           onPressed: player.toggleRecommend,
         ),
       ],
@@ -957,19 +956,18 @@ class _RecommendFreshPageState extends State<_RecommendFreshPage> {
         // _ImmersiveCover：一条链路算清尺寸、遮罩与手势。
         _ImmersiveCover(
           cover: fullTrack.cover,
-          height: math.min(
-            MediaQuery.sizeOf(context).height * 0.42,
-            // 上限同样留出文字区：头图再大也不能把歌名顶出屏
-            math.max(240.0, MediaQuery.sizeOf(context).height * 0.42),
-          ),
+          // 屏高的 42%，但给一个 240 的下限：矮窗（横屏/小屏）下头图
+          // 也不至于缩成一条。原来写成 math.min(h*0.42, max(240,h*0.42))，
+          // 第二参恒 ≥ 第一参，math.min 恒返回 h*0.42，240 的下限是死代码。
+          height: math.max(240.0, MediaQuery.sizeOf(context).height * 0.42),
           onTap: seo == null
               ? null
               : () => Navigator.push(
-                    context,
-                    MaterialPageRoute<void>(
-                      builder: (_) => LyricsScreen(seo: seo),
-                    ),
+                  context,
+                  MaterialPageRoute<void>(
+                    builder: (_) => LyricsScreen(seo: seo),
                   ),
+                ),
           overlay: isCurrent ? _qualityChip(context, player) : null,
         ),
         const SizedBox(height: 10),
@@ -990,10 +988,9 @@ class _RecommendFreshPageState extends State<_RecommendFreshPage> {
           artistAlbumText(fullTrack),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: Theme.of(context)
-              .textTheme
-              .titleMedium
-              ?.copyWith(color: scheme.onSurfaceVariant),
+          style: Theme.of(
+            context,
+          ).textTheme.titleMedium?.copyWith(color: scheme.onSurfaceVariant),
         ),
         const SizedBox(height: 14),
         // 互动计数（平台/seo 真数字，只读展示，不做假互动）；
@@ -1027,8 +1024,12 @@ class _RecommendFreshPageState extends State<_RecommendFreshPage> {
   /// （当前行高亮 + 同步自动滚动）；禁手动滚动，纵向手势留给外层切歌。
   /// 底部同置控制行：右滑进歌词页后进度/播放暂停够得着（与主页面的
   /// 封面下控制行同一组件、同一行为）。
-  Widget _lyricsPane(BuildContext context, List<LyricLine> lines,
-      int lineIndex, bool isCurrent) {
+  Widget _lyricsPane(
+    BuildContext context,
+    List<LyricLine> lines,
+    int lineIndex,
+    bool isCurrent,
+  ) {
     final scheme = Theme.of(context).colorScheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1041,10 +1042,9 @@ class _RecommendFreshPageState extends State<_RecommendFreshPage> {
             const Spacer(),
             Text(
               '左滑回推荐',
-              style: Theme.of(context)
-                  .textTheme
-                  .bodySmall
-                  ?.copyWith(color: scheme.onSurfaceVariant),
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
             ),
           ],
         ),
@@ -1081,6 +1081,7 @@ class _RecommendFreshPageState extends State<_RecommendFreshPage> {
       ),
     );
   }
+
   /// 右上角音质芯片：只显示推荐会话当前曲实际在播的档（会话视图
   /// 口径：未占用输出时 recommendQuality 为 null、芯片不显示），
   /// 准备无损时显示准备态，绝不按设置值虚报
@@ -1093,10 +1094,9 @@ class _RecommendFreshPageState extends State<_RecommendFreshPage> {
       text = '无损 FLAC';
     } else if (player.recommendQuality != null &&
         SettingsService.qualityOptions.contains(player.recommendQuality)) {
-      text = SettingsService.qualityLabel(player.recommendQuality!)
-          .split('(')
-          .first
-          .trim();
+      text = SettingsService.qualityLabel(
+        player.recommendQuality!,
+      ).split('(').first.trim();
     } else {
       return const SizedBox.shrink();
     }
@@ -1118,11 +1118,14 @@ class _RecommendFreshPageState extends State<_RecommendFreshPage> {
                 child: CircularProgressIndicator(strokeWidth: 2),
               ),
             ),
-          Text(text,
-              style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: scheme.onPrimaryContainer)),
+          Text(
+            text,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: scheme.onPrimaryContainer,
+            ),
+          ),
         ],
       ),
     );
@@ -1170,14 +1173,20 @@ class _SceneTile extends StatelessWidget {
                 if (cover != null)
                   CoverImage(cover: cover!, width: 52, height: 52, radius: 10)
                 else
-                  Icon(icon ?? Icons.music_note,
-                      size: 40, color: scheme.primary),
+                  Icon(
+                    icon ?? Icons.music_note,
+                    size: 40,
+                    color: scheme.primary,
+                  ),
                 if (selected)
                   Positioned(
                     right: -6,
                     top: -6,
-                    child: Icon(Icons.check_circle,
-                        size: 18, color: scheme.primary),
+                    child: Icon(
+                      Icons.check_circle,
+                      size: 18,
+                      color: scheme.primary,
+                    ),
                   ),
               ],
             ),
@@ -1187,9 +1196,8 @@ class _SceneTile extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    fontWeight:
-                        selected ? FontWeight.w700 : FontWeight.normal,
-                  ),
+                fontWeight: selected ? FontWeight.w700 : FontWeight.normal,
+              ),
             ),
           ],
         ),
@@ -1255,11 +1263,14 @@ class _ImmersiveCover extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         // [sideInset] 是调用方 Padding 的左右内边距（与 _content 的
-        // fromLTRB(20, ...) 一致）；真正留给头图的空间要把这两份
-        // 内边距算回来（头图要边到边，不是「比内容宽 2×20」）。
+        // fromLTRB(20, ...) 一致）；头图要边到边，就得把被 Padding
+        // 扣掉的两侧内边距用 OverflowBox 反向溢出补回来。
+        // 注：[constraints.maxWidth] 是**已扣内边距后的内容宽**，
+        // 所以 side 取 min(内容宽, height)（封面不超页宽），
+        // 溢出宽度则加回 sideInset*2。
         const sideInset = 20.0;
-        final availableWidth = constraints.maxWidth;
-        final side = math.min(availableWidth, height);
+        final contentWidth = constraints.maxWidth;
+        final side = math.min(contentWidth, height);
         final image = SizedBox(
           width: side,
           height: side,
@@ -1319,23 +1330,15 @@ class _ImmersiveCover extends StatelessWidget {
           behavior: HitTestBehavior.translucent,
           child: OverflowBox(
             alignment: Alignment.topCenter,
-            minWidth: availableWidth + sideInset * 2,
-            maxWidth: availableWidth + sideInset * 2,
+            minWidth: contentWidth + sideInset * 2,
+            maxWidth: contentWidth + sideInset * 2,
             minHeight: side,
             maxHeight: side,
-            child: SizedBox(
-              width: side,
-              height: side,
-              child: coverWithOverlay,
-            ),
+            child: SizedBox(width: side, height: side, child: coverWithOverlay),
           ),
         );
         // 版面占位仍按「内容宽度 + 两侧 20」承担，否则列宽会算错。
-        return SizedBox(
-          height: side,
-          width: availableWidth,
-          child: content,
-        );
+        return SizedBox(height: side, width: contentWidth, child: content);
       },
     );
   }

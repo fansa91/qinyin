@@ -44,13 +44,6 @@ class AppScrollBehavior extends ScrollBehavior {
 /// - 时长统一压在 120–180ms 区间（≤ 人对「即时」的感知阈值），
 ///   微交互是「顺手」不是「看动画」；
 /// - 阻尼曲线统一用 `Curves.easeOutCubic`（起步快、收尾稳）。
-///
-/// 设计口径：
-/// - 不引第三方动画依赖，全部走 Flutter 自带 AnimationController /
-///   TweenAnimationBuilder，包体零新增；
-/// - 时长统一压在 120–180ms 区间（≤ 人对「即时」的感知阈值），
-///   微交互是「顺手」不是「看动画」；
-/// - 阻尼曲线统一用 `Curves.easeOutCubic`（起步快、收尾稳）。
 
 /// 滚动态：把滚动位置映射为 AppBar 的折叠/升起程度。
 /// 返回 0（停在顶部，完全展开）→ 1（已滚出 [collapseDistance]，
@@ -63,8 +56,12 @@ double scrollCollapseProgress({
   return (offset / collapseDistance).clamp(0, 1).toDouble();
 }
 
-/// Headline 淡出（视差/上滑褪色用）：完全进场时偏移 0，进场前上移 [slideDistance]
-/// 配合 alpha 淡入。[t] 为进场进度（0→1），纯函数可测。
+/// 进场位移（列表行从下往上滑入用）：[t] 为进场进度 0→1，
+/// t=0 时返回 [slideDistance]（下方，尚未就位），t=1 时归零
+/// （落到最终位置）。纯函数可测。
+///
+/// 注意：这是**竖直向下为正**的起始偏移——[t]=0 时行从下方起步
+/// 往上升，不是「先上移再落回」。
 double scrollInSlide(double t, {double slideDistance = 6}) {
   return (1 - t.clamp(0, 1).toDouble()) * slideDistance;
 }
