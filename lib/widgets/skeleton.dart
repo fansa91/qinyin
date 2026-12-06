@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'interactions.dart';
+
 /// 骨架屏（P1 统一占位），替代裸 `CircularProgressIndicator` 撑内容区。
 ///
 /// 口径：
@@ -32,7 +34,26 @@ class _SkeletonBoxState extends State<SkeletonBox>
   late final AnimationController _controller = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 900),
-  )..repeat(reverse: true);
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    // 减少动态效果时由 build 直接返回静态盒子，控制器不必空转；
+    // 依赖（MediaQuery）在首帧之前不可用，这里先按可动画启动，
+    // 首帧后 didChangeDependencies 再决定停/跑。
+    _controller.repeat(reverse: true);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (reduceMotionOf(context)) {
+      if (_controller.isAnimating) _controller.stop();
+    } else if (!_controller.isAnimating) {
+      _controller.repeat(reverse: true);
+    }
+  }
 
   @override
   void dispose() {
@@ -43,6 +64,20 @@ class _SkeletonBoxState extends State<SkeletonBox>
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    if (reduceMotionOf(context)) {
+      // 减少动态效果：静态底色，不做呼吸闪烁。骨架本身无信息，
+      // 对读屏也应隐藏（ExcludeSemantics）。
+      return ExcludeSemantics(
+        child: Container(
+          width: widget.width,
+          height: widget.height,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(widget.radius),
+            color: scheme.surfaceContainerHigh,
+          ),
+        ),
+      );
+    }
     return AnimatedBuilder(
       animation: _controller,
       builder: (context, _) {
@@ -71,25 +106,29 @@ class SkeletonTrackTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      child: Row(
-        children: const [
-          SkeletonBox(width: 48, height: 48),
-          SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SkeletonBox(height: 13, width: 160),
-                SizedBox(height: 8),
-                SkeletonBox(height: 11, width: 96),
-              ],
+    // 骨架只是占位轮廓，文字内容尚未加载：整行对读屏透明，
+    // 避免读到一堆无意义的空元素。
+    return ExcludeSemantics(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        child: Row(
+          children: const [
+            SkeletonBox(width: 48, height: 48),
+            SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SkeletonBox(height: 13, width: 160),
+                  SizedBox(height: 8),
+                  SkeletonBox(height: 11, width: 96),
+                ],
+              ),
             ),
-          ),
-          SizedBox(width: 12),
-          SkeletonBox(width: 28, height: 28, radius: 14),
-        ],
+            SizedBox(width: 12),
+            SkeletonBox(width: 28, height: 28, radius: 14),
+          ],
+        ),
       ),
     );
   }

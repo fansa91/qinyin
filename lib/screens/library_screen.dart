@@ -124,6 +124,7 @@ class _FavCollectionsTab extends StatelessWidget {
             subtitle: Text('歌单 · ${p.countTracks} 首'),
             trailing: IconButton(
               icon: const Icon(Icons.favorite),
+              tooltip: '取消收藏歌单',
               onPressed: () => library.toggleFavPlaylist(p),
             ),
             onTap: () => Navigator.push(
@@ -139,6 +140,7 @@ class _FavCollectionsTab extends StatelessWidget {
             subtitle: Text('专辑 · ${a.artistNames}'),
             trailing: IconButton(
               icon: const Icon(Icons.favorite),
+              tooltip: '取消收藏专辑',
               onPressed: () => library.toggleFavAlbum(a),
             ),
             onTap: () => Navigator.push(
@@ -180,6 +182,7 @@ class _MyPlaylistsTab extends StatelessWidget {
                   subtitle: Text('${p.tracks.length} 首'),
                   trailing: IconButton(
                     icon: const Icon(Icons.delete_outline),
+                    tooltip: '删除歌单',
                     onPressed: () => library.deletePlaylist(p.id),
                   ),
                   onTap: () => Navigator.push(

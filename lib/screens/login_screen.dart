@@ -198,17 +198,21 @@ class _LoginNotice extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     return Container(
       width: double.infinity,
       color: scheme.surfaceContainerLow,
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
-      child: const Text(
+      child: Text(
         '本页加载的是抖音官方登录页（汽水音乐同一账号体系），扫码与短信验证码'
         '都在官方页面内完成，沁音不接触你的密码与验证码。登录 Cookie 仅保存在'
         '本机安全存储、只发往官方域名。第三方客户端登录可能触发官方风控，'
         '建议先用小号验证。',
-        style: TextStyle(fontSize: 12, height: 1.5),
+        style: theme.textTheme.bodySmall?.copyWith(
+          color: scheme.onSurfaceVariant,
+          height: 1.5,
+        ),
       ),
     );
   }

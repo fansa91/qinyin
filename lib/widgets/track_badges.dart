@@ -22,25 +22,37 @@ String? qualityBadgeLabel(String topQuality) => switch (topQuality) {
       _ => null,
     };
 
+/// 微徽标字号：故意固定、不跟随系统字体缩放——它是 4px 圆角小
+/// 药丸里的几何标签（VIP / 无损），随字号放大会撑破容器、在行内
+/// 抢标题的主次。其余属性（字距/行高/字重）仍从主题 labelSmall
+/// 派生，保证与全 App 字体一致。
+const double _kBadgeFontSize = 9;
+
 class VipBadge extends StatelessWidget {
   const VipBadge({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-      decoration: BoxDecoration(
-        color: scheme.tertiaryContainer,
-        borderRadius: BorderRadius.circular(4),
-      ),
-      child: Text(
-        'VIP',
-        style: TextStyle(
-          fontSize: 9,
-          fontWeight: FontWeight.w800,
-          color: scheme.onTertiaryContainer,
-          height: 1.2,
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Semantics(
+      label: 'VIP 专享',
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+        decoration: BoxDecoration(
+          color: scheme.tertiaryContainer,
+          borderRadius: BorderRadius.circular(4),
+        ),
+        child: ExcludeSemantics(
+          child: Text(
+            'VIP',
+            style: theme.textTheme.labelSmall?.copyWith(
+              fontSize: _kBadgeFontSize,
+              fontWeight: FontWeight.w800,
+              color: scheme.onTertiaryContainer,
+              height: 1.2,
+            ),
+          ),
         ),
       ),
     );
@@ -55,20 +67,26 @@ class QualityBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final label = qualityBadgeLabel(topQuality);
     if (label == null) return const SizedBox.shrink();
-    final scheme = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-      decoration: BoxDecoration(
-        border: Border.all(color: scheme.primary.withValues(alpha: 0.6)),
-        borderRadius: BorderRadius.circular(4),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          fontSize: 9,
-          fontWeight: FontWeight.w700,
-          color: scheme.primary,
-          height: 1.2,
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Semantics(
+      label: '$label音质',
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+        decoration: BoxDecoration(
+          border: Border.all(color: scheme.primary.withValues(alpha: 0.6)),
+          borderRadius: BorderRadius.circular(4),
+        ),
+        child: ExcludeSemantics(
+          child: Text(
+            label,
+            style: theme.textTheme.labelSmall?.copyWith(
+              fontSize: _kBadgeFontSize,
+              fontWeight: FontWeight.w700,
+              color: scheme.primary,
+              height: 1.2,
+            ),
+          ),
         ),
       ),
     );

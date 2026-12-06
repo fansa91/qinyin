@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'interactions.dart';
+
 /// 封面右下角的「正在播放」角标：三根柱子做音量律动。
 ///
 /// 为什么不用等化器图标：图标是静态的，表达不了「正在播」与
@@ -56,6 +58,21 @@ class _PlayingOrnamentState extends State<PlayingOrnament>
     }
   }
 
+  bool _reduced = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _reduced = reduceMotionOf(context);
+    if (_reduced) {
+      // 减少动态效果：定格在中间高度，不再循环起伏。
+      _controller.stop();
+      _controller.value = 0.5;
+    } else if (!_controller.isAnimating) {
+      _sync();
+    }
+  }
+
   @override
   void dispose() {
     _controller.dispose();
@@ -76,7 +93,7 @@ class _PlayingOrnamentState extends State<PlayingOrnament>
       ),
       child: Center(
         child: widget.loading
-            ? _BreathingDots(size: widget.size * 0.5)
+            ? _BreathingDots(size: widget.size * 0.5, still: _reduced)
             : AnimatedBuilder(
                 animation: _controller,
                 builder: (context, _) {
@@ -159,7 +176,8 @@ class _Bar extends StatelessWidget {
 /// 加载中的三个呼吸点：透明度错峰起伏，与柱子的「上下」区别明显
 class _BreathingDots extends StatefulWidget {
   final double size;
-  const _BreathingDots({required this.size});
+  final bool still;
+  const _BreathingDots({required this.size, this.still = false});
 
   @override
   State<_BreathingDots> createState() => _BreathingDotsState();
@@ -167,15 +185,23 @@ class _BreathingDots extends StatefulWidget {
 
 class _BreathingDotsState extends State<_BreathingDots>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _controller = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 900),
-  );
+  late final AnimationController _controller =
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 900));
 
   @override
   void initState() {
     super.initState();
-    _controller.repeat();
+    if (!widget.still) _controller.repeat();
+  }
+
+  @override
+  void didUpdateWidget(_BreathingDots old) {
+    super.didUpdateWidget(old);
+    if (widget.still) {
+      _controller.stop();
+    } else if (!_controller.isAnimating) {
+      _controller.repeat();
+    }
   }
 
   @override
@@ -197,7 +223,10 @@ class _BreathingDotsState extends State<_BreathingDots>
               Padding(
                 padding: EdgeInsets.symmetric(horizontal: widget.size * 0.09),
                 child: Opacity(
-                  opacity: _dotOpacity(_controller.value, i),
+                  // still：三点同亮度（不再错峰闪烁）
+                  opacity: widget.still
+                      ? 0.7
+                      : _dotOpacity(_controller.value, i),
                   child: Container(
                     width: widget.size * 0.14,
                     height: widget.size * 0.14,

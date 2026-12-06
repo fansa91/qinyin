@@ -64,6 +64,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                   ),
                   trailing: IconButton(
                     icon: const Icon(Icons.close),
+                    tooltip: '取消下载',
                     onPressed: () => downloads.cancel(entry.key),
                   ),
                 ),
@@ -131,6 +132,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
             ),
             IconButton(
               icon: const Icon(Icons.close),
+              tooltip: '退出多选',
               onPressed: () => setState(() {
                 _selectMode = false;
                 _selected.clear();

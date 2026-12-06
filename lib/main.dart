@@ -451,11 +451,11 @@ class _AppShellState extends State<AppShell> {
                             ),
                           ),
                         if (library.myPlaylists.isEmpty)
-                          const Padding(
-                            padding: EdgeInsets.fromLTRB(20, 2, 16, 2),
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(20, 2, 16, 2),
                             child: Text(
                               '暂无（在「我的」中新建）',
-                              style: TextStyle(fontSize: 12),
+                              style: Theme.of(context).textTheme.bodySmall,
                             ),
                           ),
 

@@ -177,6 +177,7 @@ class _FreshContentState extends State<_FreshContent> {
             children: [
               IconButton(
                 icon: const Icon(Icons.keyboard_arrow_down),
+                tooltip: '收起',
                 onPressed: () => Navigator.pop(context),
               ),
               // 头部不挂任何标题字样（用户实报去掉「新鲜模式」），
@@ -184,6 +185,7 @@ class _FreshContentState extends State<_FreshContent> {
               const Spacer(),
               IconButton(
                 icon: const Icon(Icons.search),
+                tooltip: '搜索',
                 onPressed: () => Navigator.pushNamed(context, '/search'),
               ),
             ],
@@ -274,7 +276,10 @@ class _FreshContentState extends State<_FreshContent> {
               padding: const EdgeInsets.only(top: 6),
               child: Text(
                 player.error!,
-                style: TextStyle(color: scheme.error, fontSize: 12),
+                style: Theme.of(context)
+                    .textTheme
+                    .bodySmall
+                    ?.copyWith(color: scheme.error),
               ),
             ),
         ],
@@ -385,17 +390,18 @@ class _FreshContentState extends State<_FreshContent> {
           ],
         ),
         if (isCurrent && player.preparingLossless)
-          const Padding(
-            padding: EdgeInsets.only(top: 10),
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
             child: Row(
               children: [
-                SizedBox(
+                const SizedBox(
                   width: 14,
                   height: 14,
                   child: CircularProgressIndicator(strokeWidth: 2),
                 ),
-                SizedBox(width: 8),
-                Text('正在准备无损（下载并解密中）…', style: TextStyle(fontSize: 12)),
+                const SizedBox(width: 8),
+                Text('正在准备无损（下载并解密中）…',
+                    style: Theme.of(context).textTheme.bodySmall),
               ],
             ),
           ),
@@ -647,11 +653,13 @@ class DesktopPlayer extends StatelessWidget {
                               IconButton(
                                 icon: const Icon(Icons.skip_previous),
                                 iconSize: 30,
+                                tooltip: '上一首',
                                 onPressed: player.recommendPrev,
                               ),
                               const SizedBox(width: 8),
                               IconButton.filled(
                                 iconSize: 30,
+                                tooltip: playing ? '暂停' : '播放',
                                 icon: Icon(
                                   loading
                                       ? Icons.hourglass_top
@@ -665,6 +673,7 @@ class DesktopPlayer extends StatelessWidget {
                               IconButton(
                                 icon: const Icon(Icons.skip_next),
                                 iconSize: 30,
+                                tooltip: '下一首',
                                 onPressed: player.recommendNext,
                               ),
                             ],
@@ -722,22 +731,22 @@ class DesktopPlayer extends StatelessWidget {
                           ],
                         ),
                         if (preparing)
-                          const Padding(
-                            padding: EdgeInsets.only(top: 14),
+                          Padding(
+                            padding: const EdgeInsets.only(top: 14),
                             child: Row(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                SizedBox(
+                                const SizedBox(
                                   width: 14,
                                   height: 14,
                                   child: CircularProgressIndicator(
                                     strokeWidth: 2,
                                   ),
                                 ),
-                                SizedBox(width: 8),
+                                const SizedBox(width: 8),
                                 Text(
                                   '正在准备无损（下载并解密中）…',
-                                  style: TextStyle(fontSize: 12),
+                                  style: Theme.of(context).textTheme.bodySmall,
                                 ),
                               ],
                             ),
@@ -1001,7 +1010,12 @@ class LyricListState extends State<LyricList> {
               style: Theme.of(context).textTheme.titleMedium?.copyWith(
                 color: active ? scheme.primary : scheme.onSurfaceVariant,
                 fontWeight: active ? FontWeight.w700 : FontWeight.normal,
-                fontSize: active ? 19 : 16,
+                // 歌词主行略大于主题 titleMedium（19），从主题字号派生
+                // 而不写死，跟随系统字体缩放；非激活行回到主题默认。
+                fontSize: active
+                    ? (Theme.of(context).textTheme.titleMedium?.fontSize ?? 16) +
+                        3
+                    : null,
               ),
             ),
           ),
@@ -1091,10 +1105,11 @@ class CommentsList extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        const ListTile(
+        ListTile(
           dense: true,
-          leading: Icon(Icons.info_outline, size: 18),
-          title: Text('游客模式仅可查看评论，不可发表/点赞', style: TextStyle(fontSize: 12)),
+          leading: const Icon(Icons.info_outline, size: 18),
+          title: Text('游客模式仅可查看评论，不可发表/点赞',
+              style: Theme.of(context).textTheme.bodySmall),
         ),
         const Divider(height: 1),
         Expanded(

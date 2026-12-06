@@ -151,8 +151,8 @@ class SettingsScreen extends StatelessWidget {
           children: [
             TextField(controller: controller),
             const SizedBox(height: 8),
-            const Text('占位符：{artist} {title} {album} {quality}\n扩展名：普通音质 .m4a，无损（FLAC）下载为 .flac',
-                style: TextStyle(fontSize: 12)),
+            Text('占位符：{artist} {title} {album} {quality}\n扩展名：普通音质 .m4a，无损（FLAC）下载为 .flac',
+                style: Theme.of(context).textTheme.bodySmall),
           ],
         ),
         actions: [

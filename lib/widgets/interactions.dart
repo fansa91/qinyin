@@ -2,6 +2,17 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+/// 系统「减少动态效果」开关（无障碍）：为 true 时所有纯装饰动画都要
+/// 退化为静态终态，只保留必要的状态切换。读取 [MediaQuery] 的
+/// `disableAnimations`（iOS 辅助功能 / Android 动画时长设为 0 时由框架
+/// 置位）。
+///
+/// 为什么统一从这里读：动画分散在 TapScale / StaggerIn / PlayingOrnament /
+/// SkeletonBox 等多处，如果各自 `MediaQuery.of` 取，行为会漂移；收在一处
+/// 既是单一事实来源，也便于测试时用一条 MediaQuery 覆盖全部。
+bool reduceMotionOf(BuildContext context) =>
+    MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+
 /// [TapScale] 的纯视觉变体：不带任何 onTap/onLongPress，只负责
 /// 「按下 → 缩小」的反馈。用在 IconButton/InkWell 这类已经自带
 /// 手势与 ink 的容器上，避免手势与 ink 叠加、也避免出现两个
@@ -110,6 +121,16 @@ class _TapScaleState extends State<TapScale>
 
   @override
   Widget build(BuildContext context) {
+    // 减少动态效果：不做按压缩放，手势与命中区域原样保留，只去掉
+    // 纯装饰的 Transform。
+    if (reduceMotionOf(context)) {
+      return GestureDetector(
+        onTap: widget.onTap,
+        onLongPress: widget.onLongPress,
+        behavior: HitTestBehavior.translucent,
+        child: widget.child,
+      );
+    }
     return Listener(
       // Listener 而不是 GestureDetector.onTapDown：指针状态变化与
       // 手势识别器解耦（不受 hit-test / arena 竞争影响），按下/松开
@@ -166,6 +187,21 @@ class _StaggerInState extends State<StaggerIn>
     });
   }
 
+  bool _reduced = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final reduced = reduceMotionOf(context);
+    if (reduced && !_reduced) {
+      // 进场动画只在依赖变化时首次拿到 MediaQuery，这里一次性把
+      // 延迟/动画跳过，直接呈现终态（不透明、就位）。
+      _delayTimer?.cancel();
+      _controller.value = 1;
+    }
+    _reduced = reduced;
+  }
+
   @override
   void dispose() {
     _delayTimer?.cancel();
@@ -175,6 +211,7 @@ class _StaggerInState extends State<StaggerIn>
 
   @override
   Widget build(BuildContext context) {
+    if (reduceMotionOf(context)) return widget.child;
     return AnimatedBuilder(
       animation: _controller,
       builder: (context, child) {

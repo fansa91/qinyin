@@ -89,7 +89,12 @@ class MiniPlayer extends StatelessWidget {
                   // 这一处动态反馈的收益最高。
                   Stack(
                     children: [
-                      CoverImage(cover: track.cover, width: 44, height: 44),
+                      CoverImage(
+                        cover: track.cover,
+                        width: 44,
+                        height: 44,
+                        a11yLabel: '${track.name} 封面',
+                      ),
                       Positioned(
                         right: 0,
                         bottom: 0,

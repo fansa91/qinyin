@@ -108,6 +108,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 actions: [
                   IconButton(
                     icon: const Icon(Icons.search),
+                    tooltip: '搜索',
                     onPressed: () => Navigator.pushNamed(context, '/search'),
                   ),
                 ],
@@ -347,8 +348,8 @@ class _MorePlaylistsScreenState extends State<MorePlaylistsScreen> {
                             onPressed: _loadMore,
                             child: const Text('加载更多'),
                           ))
-                    : const Text('没有更多了',
-                        style: TextStyle(fontSize: 12)),
+                    : Text('没有更多了',
+                        style: Theme.of(context).textTheme.bodySmall),
               ),
             ),
           ),

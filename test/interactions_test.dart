@@ -192,4 +192,87 @@ void main() {
       expect(_scaleOf(tester, finder), closeTo(1, 0.001));
     });
   });
+
+  group('减少动态效果（disableAnimations）', () {
+    testWidgets('reduceMotionOf 读取 MediaQuery.disableAnimations', (tester) async {
+      late bool on;
+      late bool off;
+      await tester.pumpWidget(MaterialApp(
+        home: Builder(
+          builder: (context) {
+            off = reduceMotionOf(context);
+            return const SizedBox.shrink();
+          },
+        ),
+      ));
+      await tester.pumpWidget(MediaQuery(
+        data: const MediaQueryData(disableAnimations: true),
+        child: MaterialApp(
+          home: Builder(
+            builder: (context) {
+              on = reduceMotionOf(context);
+              return const SizedBox.shrink();
+            },
+          ),
+        ),
+      ));
+      expect(off, isFalse);
+      expect(on, isTrue);
+    });
+
+    testWidgets('TapScale：减少动效时不缩放，但 onTap 仍生效', (tester) async {
+      var taps = 0;
+      await tester.pumpWidget(MediaQuery(
+        data: const MediaQueryData(disableAnimations: true),
+        child: MaterialApp(
+          home: Scaffold(
+            body: Center(
+              child: TapScale(
+                onTap: () => taps++,
+                child: const SizedBox(
+                  key: ValueKey('btn'),
+                  height: 40,
+                  width: 40,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ));
+      final finder = find.byKey(const ValueKey('btn'));
+      final gesture = await tester.startGesture(tester.getCenter(finder));
+      await tester.pump(const Duration(milliseconds: 80));
+      // 不再包 Transform.scale（无缩放层），但点击仍可命中
+      expect(find.ancestor(of: finder, matching: find.byType(Transform)),
+          findsNothing);
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(taps, 1);
+    });
+
+    testWidgets('StaggerIn：减少动效时直接显示终态（不透明、就位）',
+        (tester) async {
+      await tester.pumpWidget(MediaQuery(
+        data: const MediaQueryData(disableAnimations: true),
+        child: MaterialApp(
+          home: StaggerIn(
+            index: 5,
+            child: const SizedBox(key: ValueKey('row'), height: 10),
+          ),
+        ),
+      ));
+      await tester.pump();
+      // 没有 Opacity/Transform 包装，子节点立即是可见终态
+      expect(
+          find.ancestor(
+              of: find.byKey(const ValueKey('row')),
+              matching: find.byType(Opacity)),
+          findsNothing);
+      expect(
+          find.ancestor(
+              of: find.byKey(const ValueKey('row')),
+              matching: find.byType(Transform)),
+          findsNothing);
+    });
+  });
 }

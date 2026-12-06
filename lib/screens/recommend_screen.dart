@@ -478,7 +478,8 @@ class _RecommendScreenState extends State<RecommendScreen> {
                     color: Theme.of(context).colorScheme.primary,
                   ),
                   const SizedBox(height: 14),
-                  const Text('正在播放其他内容', style: TextStyle(fontSize: 16)),
+                  Text('正在播放其他内容',
+                      style: Theme.of(context).textTheme.titleMedium),
                   const SizedBox(height: 6),
                   if (t != null)
                     Text(
@@ -490,10 +491,10 @@ class _RecommendScreenState extends State<RecommendScreen> {
                       ),
                     ),
                   const SizedBox(height: 6),
-                  const Text(
+                  Text(
                     '推荐有独立的播放会话：开始后当前播放暂停存档，'
                     '推荐曲目只在推荐页里播，不会出现在迷你播放条上',
-                    style: TextStyle(fontSize: 12),
+                    style: Theme.of(context).textTheme.bodySmall,
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 18),
@@ -892,7 +893,10 @@ class _RecommendFreshPageState extends State<_RecommendFreshPage> {
               padding: const EdgeInsets.only(top: 6),
               child: Text(
                 player.recommendError!,
-                style: TextStyle(color: scheme.error, fontSize: 12),
+                style: Theme.of(context)
+                    .textTheme
+                    .bodySmall
+                    ?.copyWith(color: scheme.error),
               ),
             ),
         ],
@@ -1120,11 +1124,10 @@ class _RecommendFreshPageState extends State<_RecommendFreshPage> {
             ),
           Text(
             text,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: scheme.onPrimaryContainer,
-            ),
+            style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
+                  color: scheme.onPrimaryContainer,
+                ),
           ),
         ],
       ),
