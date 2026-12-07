@@ -15,6 +15,8 @@ import '../widgets/section_header.dart';
 import '../widgets/skeleton.dart';
 import '../widgets/track_tile.dart';
 import '../widgets/interactions.dart';
+import '../widgets/pull_to_refresh.dart';
+import '../widgets/undo.dart';
 
 /// 详情页共用骨架：沉浸头部 + 播放全部 + 曲目列表
 class _DetailScaffold extends StatelessWidget {
@@ -26,6 +28,10 @@ class _DetailScaffold extends StatelessWidget {
   final Widget? favoriteButton;
   final VoidCallback? onPlayAll;
   final VoidCallback? onReachEnd;
+
+  /// 下拉刷新：重新取一次详情（不切页、不清空现有列表）。
+  /// 为 null 时页面不挂下拉刷新（例如数据源无对应接口）。
+  final Future<void> Function()? onRefresh;
 
   /// 专辑语境：为 true 时列表序号即专辑曲序，逐行把
   /// (序号 1 起, 总曲目数) 传给 TrackTile 写下载标签的音轨号；
@@ -41,6 +47,7 @@ class _DetailScaffold extends StatelessWidget {
     this.favoriteButton,
     this.onPlayAll,
     this.onReachEnd,
+    this.onRefresh,
     this.albumContext = false,
   });
 
@@ -124,12 +131,16 @@ class _DetailScaffold extends StatelessWidget {
             ),
             const VerticalDivider(thickness: 1, width: 1),
             Expanded(
-              child: CustomScrollView(
-                controller: controller,
-                slivers: [
-                  _trackSliver(context),
-                  const SliverToBoxAdapter(child: SizedBox(height: 16)),
-                ],
+              child: _withRefresh(
+                context,
+                CustomScrollView(
+                  controller: controller,
+                  physics: refreshPhysicsFor(context),
+                  slivers: [
+                    _trackSliver(context),
+                    const SliverToBoxAdapter(child: SizedBox(height: 16)),
+                  ],
+                ),
               ),
             ),
           ],
@@ -137,8 +148,11 @@ class _DetailScaffold extends StatelessWidget {
       );
     }
     return Scaffold(
-      body: CustomScrollView(
+      body: _withRefresh(
+        context,
+        CustomScrollView(
         controller: controller,
+        physics: refreshPhysicsFor(context),
         slivers: [
           SliverAppBar(
             expandedHeight: 210,
@@ -212,8 +226,17 @@ class _DetailScaffold extends StatelessWidget {
           _trackSliver(context),
           const SliverToBoxAdapter(child: SizedBox(height: 16)),
         ],
+        ),
       ),
     );
+  }
+
+  /// 详情页下拉刷新的公共装配：没有 [onRefresh] 时原样返回，
+  /// 有则包一层 [AppRefresh]（沉浸头较高，触发线随之下移）。
+  Widget _withRefresh(BuildContext context, Widget scrollView) {
+    final refresh = onRefresh;
+    if (refresh == null) return scrollView;
+    return AppRefresh(onRefresh: refresh, edgeOffset: 56, child: scrollView);
   }
 }
 
@@ -245,6 +268,7 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
       final (playlist, tracks, next) = await context
           .read<QishuiService>()
           .playlistDetail(widget.playlist.id);
+      if (!mounted) return;
       setState(() {
         _detail = playlist.title.isNotEmpty ? playlist : widget.playlist;
         _tracks = tracks;
@@ -252,7 +276,26 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
         _loading = false;
       });
     } catch (_) {
-      setState(() => _loading = false);
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  /// 下拉刷新：重取第一页。失败时保留现有列表并提示——刷新是「看看
+  /// 有没有新的」，把已看到的内容清空换成错误页是最糟的响应。
+  Future<void> _refresh() async {
+    try {
+      final (playlist, tracks, next) = await context
+          .read<QishuiService>()
+          .playlistDetail(widget.playlist.id);
+      if (!mounted) return;
+      setState(() {
+        _detail = playlist.title.isNotEmpty ? playlist : widget.playlist;
+        _tracks = tracks;
+        _nextCursor = next;
+        _loading = false;
+      });
+    } catch (_) {
+      if (mounted) showTipSnackBar(context, '刷新失败，已保留当前内容');
     }
   }
 
@@ -315,6 +358,7 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
           '${playlist.countTracks} 首 · 收藏 ${formatCount(playlist.countCollected)}',
       tracks: _tracks,
       onReachEnd: _loadMore,
+      onRefresh: _refresh,
       onPlayAll: () => context.read<PlayerService>().playQueue(
         _tracks,
         0,
@@ -335,15 +379,44 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
 
 // ---------------------------------------------------------------------------
 
-class AlbumDetailScreen extends StatelessWidget {
+class AlbumDetailScreen extends StatefulWidget {
   final Album album;
   const AlbumDetailScreen({super.key, required this.album});
 
   @override
+  State<AlbumDetailScreen> createState() => _AlbumDetailScreenState();
+}
+
+class _AlbumDetailScreenState extends State<AlbumDetailScreen> {
+  late Future<(Album, List<Track>)> _future;
+
+  @override
+  void initState() {
+    super.initState();
+    _future = _load();
+  }
+
+  Future<(Album, List<Track>)> _load() =>
+      context.read<QishuiService>().albumDetail(widget.album.id);
+
+  /// 下拉刷新：换一个 Future 让 FutureBuilder 重跑。失败由 FutureBuilder
+  /// 的 error 分支给出（不会保留旧列表，因为专辑详情是整份数据）。
+  Future<void> _refresh() async {
+    final next = _load();
+    setState(() => _future = next);
+    try {
+      await next;
+    } catch (_) {
+      // 错误页由 FutureBuilder 呈现，这里吞掉避免下拉指示器卡住
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final album = widget.album;
     final library = context.watch<LibraryService>();
     return FutureBuilder<(Album, List<Track>)>(
-      future: context.read<QishuiService>().albumDetail(album.id),
+      future: _future,
       builder: (context, snap) {
         if (snap.connectionState == ConnectionState.waiting) {
           return const Scaffold(body: _DetailSkeleton());
@@ -367,6 +440,7 @@ class AlbumDetailScreen extends StatelessWidget {
               '${detail.countTracks > 0 ? detail.countTracks : tracks.length} 首 · ${formatEpochSeconds(detail.releaseDate)}',
           tracks: tracks,
           albumContext: true,
+          onRefresh: _refresh,
           onPlayAll: () => context.read<PlayerService>().playQueue(tracks, 0),
           favoriteButton: IconButton(
             icon: Icon(
@@ -385,14 +459,41 @@ class AlbumDetailScreen extends StatelessWidget {
 
 // ---------------------------------------------------------------------------
 
-class ArtistScreen extends StatelessWidget {
+class ArtistScreen extends StatefulWidget {
   final ArtistRef artist;
   const ArtistScreen({super.key, required this.artist});
 
   @override
+  State<ArtistScreen> createState() => _ArtistScreenState();
+}
+
+class _ArtistScreenState extends State<ArtistScreen> {
+  late Future<(ArtistRef, List<Track>, List<Album>)> _future;
+
+  @override
+  void initState() {
+    super.initState();
+    _future = _load();
+  }
+
+  Future<(ArtistRef, List<Track>, List<Album>)> _load() =>
+      context.read<QishuiService>().artistDetail(widget.artist.id);
+
+  Future<void> _refresh() async {
+    final next = _load();
+    setState(() => _future = next);
+    try {
+      await next;
+    } catch (_) {
+      // 错误页由 FutureBuilder 呈现
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final artist = widget.artist;
     return FutureBuilder<(ArtistRef, List<Track>, List<Album>)>(
-      future: context.read<QishuiService>().artistDetail(artist.id),
+      future: _future,
       builder: (context, snap) {
         if (snap.connectionState == ConnectionState.waiting) {
           return const Scaffold(body: _DetailSkeleton());
@@ -415,7 +516,10 @@ class ArtistScreen extends StatelessWidget {
           // 专辑网格按卡片最大宽自动增列
           body: ConstrainedCenter(
             maxWidth: Breakpoints.listMaxWidth,
-            child: CustomScrollView(
+            child: AppRefresh(
+              onRefresh: _refresh,
+              child: CustomScrollView(
+              physics: refreshPhysicsFor(context),
               slivers: [
                 SliverToBoxAdapter(
                   child: Padding(
@@ -496,6 +600,7 @@ class ArtistScreen extends StatelessWidget {
                 ],
                 const SliverToBoxAdapter(child: SizedBox(height: 16)),
               ],
+              ),
             ),
           ),
         );

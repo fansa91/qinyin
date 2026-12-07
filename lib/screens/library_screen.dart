@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../core/responsive.dart';
+import '../models/models.dart';
 import '../services/library_service.dart';
 import '../services/player_service.dart';
 import '../widgets/account_section.dart';
@@ -9,6 +10,8 @@ import '../widgets/cover_image.dart';
 import '../widgets/track_tile.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/interactions.dart';
+import '../widgets/pull_to_refresh.dart';
+import '../widgets/undo.dart';
 import 'detail_screens.dart';
 
 /// 我的：本地收藏 / 自建歌单 / 历史（游客态全部本地数据）
@@ -74,9 +77,15 @@ class _FavTracksTab extends StatelessWidget {
     final library = context.watch<LibraryService>();
     final tracks = library.favoriteTracks;
     if (tracks.isEmpty) {
-      return const EmptyState(
-        '还没有收藏的歌曲',
-        icon: Icons.favorite_border,
+      // 空态也要能下拉：用户可能刚在别处收藏完回来，习惯性下拉一下。
+      return AppRefresh(
+        onRefresh: () => library.refreshLocal(),
+        child: const ScrollableFill(
+          child: EmptyState(
+            '还没有收藏的歌曲',
+            icon: Icons.favorite_border,
+          ),
+        ),
       );
     }
     return Column(
@@ -87,7 +96,10 @@ class _FavTracksTab extends StatelessWidget {
           onTap: () => context.read<PlayerService>().playQueue(tracks, 0),
         ),
         Expanded(
-          child: ListView.builder(
+          child: AppRefresh(
+            onRefresh: () => library.refreshLocal(),
+            child: ListView.builder(
+            physics: refreshPhysicsFor(context),
             itemCount: tracks.length,
             // P2：进场错峰。ListView.builder 懒加载只渲染可见行，
             // 每行只付一次 180ms 的 opacity/translate，滚动到新行才
@@ -98,6 +110,7 @@ class _FavTracksTab extends StatelessWidget {
                 track: tracks[i],
                 onTap: () => context.read<PlayerService>().playQueue(tracks, i),
               ),
+            ),
             ),
           ),
         ),
@@ -112,10 +125,18 @@ class _FavCollectionsTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final library = context.watch<LibraryService>();
     if (library.favoritePlaylists.isEmpty && library.favoriteAlbums.isEmpty) {
-      return const EmptyState('还没有收藏的歌单或专辑',
-      icon: Icons.collections_bookmark_outlined);
+      return AppRefresh(
+        onRefresh: () => library.refreshLocal(),
+        child: const ScrollableFill(
+          child: EmptyState('还没有收藏的歌单或专辑',
+              icon: Icons.collections_bookmark_outlined),
+        ),
+      );
     }
-    return ListView(
+    return AppRefresh(
+      onRefresh: () => library.refreshLocal(),
+      child: ListView(
+      physics: refreshPhysicsFor(context),
       children: [
         for (final p in library.favoritePlaylists)
           ListTile(
@@ -125,7 +146,7 @@ class _FavCollectionsTab extends StatelessWidget {
             trailing: IconButton(
               icon: const Icon(Icons.favorite),
               tooltip: '取消收藏歌单',
-              onPressed: () => library.toggleFavPlaylist(p),
+              onPressed: () => unfavoritePlaylist(context, library, p),
             ),
             onTap: () => Navigator.push(
               context,
@@ -141,7 +162,7 @@ class _FavCollectionsTab extends StatelessWidget {
             trailing: IconButton(
               icon: const Icon(Icons.favorite),
               tooltip: '取消收藏专辑',
-              onPressed: () => library.toggleFavAlbum(a),
+              onPressed: () => unfavoriteAlbum(context, library, a),
             ),
             onTap: () => Navigator.push(
               context,
@@ -150,6 +171,7 @@ class _FavCollectionsTab extends StatelessWidget {
             ),
           ),
       ],
+      ),
     );
   }
 }
@@ -167,8 +189,17 @@ class _MyPlaylistsTab extends StatelessWidget {
         onPressed: () => _create(context),
       ),
       body: library.myPlaylists.isEmpty
-          ? const EmptyState('还没有本地歌单', icon: Icons.queue_music_outlined)
-          : ListView.builder(
+          ? AppRefresh(
+              onRefresh: () => library.refreshLocal(),
+              child: const ScrollableFill(
+                child: EmptyState('还没有本地歌单',
+                    icon: Icons.queue_music_outlined),
+              ),
+            )
+          : AppRefresh(
+            onRefresh: () => library.refreshLocal(),
+            child: ListView.builder(
+              physics: refreshPhysicsFor(context),
               itemCount: library.myPlaylists.length,
               itemBuilder: (context, i) {
                 final p = library.myPlaylists[i];
@@ -183,7 +214,7 @@ class _MyPlaylistsTab extends StatelessWidget {
                   trailing: IconButton(
                     icon: const Icon(Icons.delete_outline),
                     tooltip: '删除歌单',
-                    onPressed: () => library.deletePlaylist(p.id),
+                    onPressed: () => deletePlaylistUndoable(context, library, p),
                   ),
                   onTap: () => Navigator.push(
                     context,
@@ -193,6 +224,7 @@ class _MyPlaylistsTab extends StatelessWidget {
                 );
               },
             ),
+          ),
     );
   }
 
@@ -252,9 +284,17 @@ class LocalPlaylistScreen extends StatelessWidget {
           ),
           Expanded(
             child: tracks.isEmpty
-                ? const EmptyState('歌单是空的，从歌曲菜单里添加',
-      icon: Icons.playlist_add)
-                : ListView.builder(
+                ? AppRefresh(
+                    onRefresh: () => library.refreshLocal(),
+                    child: const ScrollableFill(
+                      child: EmptyState('歌单是空的，从歌曲菜单里添加',
+                          icon: Icons.playlist_add),
+                    ),
+                  )
+                : AppRefresh(
+                  onRefresh: () => library.refreshLocal(),
+                  child: ListView.builder(
+                    physics: refreshPhysicsFor(context),
                     itemCount: tracks.length,
                     itemBuilder: (context, i) => Dismissible(
                       key: ValueKey(tracks[i].id),
@@ -265,8 +305,15 @@ class LocalPlaylistScreen extends StatelessWidget {
                         padding: const EdgeInsets.only(right: 16),
                         child: const Icon(Icons.delete_outline),
                       ),
-                      onDismissed: (_) =>
-                          library.removeFromPlaylist(playlistId, tracks[i].id),
+                      // 侧滑删除直接给「撤销」：手势比按钮更容易误触，
+                      // 而这个页面已经没有别的地方能把歌加回来。
+                      onDismissed: (_) => removeTrackUndoable(
+                        context,
+                        library,
+                        playlistId,
+                        tracks[i],
+                        i,
+                      ),
                       child: TrackTile(
                         track: tracks[i],
                         onTap: () =>
@@ -274,6 +321,7 @@ class LocalPlaylistScreen extends StatelessWidget {
                       ),
                     ),
                   ),
+                ),
           ),
         ],
         ),
@@ -288,16 +336,26 @@ class _HistoryTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final library = context.watch<LibraryService>();
     final tracks = library.history;
-    if (tracks.isEmpty) return const EmptyState('还没有播放历史', icon: Icons.history);
+    if (tracks.isEmpty) {
+      return AppRefresh(
+        onRefresh: () => library.refreshLocal(),
+        child: const ScrollableFill(
+          child: EmptyState('还没有播放历史', icon: Icons.history),
+        ),
+      );
+    }
     return Column(
       children: [
         ListTile(
           leading: const Icon(Icons.delete_sweep_outlined),
           title: const Text('清空历史'),
-          onTap: () => library.clearHistory(),
+          onTap: () => clearHistoryUndoable(context, library, tracks),
         ),
         Expanded(
-          child: ListView.builder(
+          child: AppRefresh(
+            onRefresh: () => library.refreshLocal(),
+            child: ListView.builder(
+            physics: refreshPhysicsFor(context),
             itemCount: tracks.length,
             // P2：进场错峰。ListView.builder 懒加载只渲染可见行，
             // 每行只付一次 180ms 的 opacity/translate，滚动到新行才
@@ -309,11 +367,99 @@ class _HistoryTab extends StatelessWidget {
                 onTap: () => context.read<PlayerService>().playQueue(tracks, i),
               ),
             ),
+            ),
           ),
         ),
       ],
     );
   }
+}
+
+// ---------------------------------------------------------------------------
+// 破坏性操作 + 撤销
+//
+// 这三个入口都遵循同一顺序：**先记下恢复所需的完整对象 → 执行删除 →
+// 弹出带撤销的提示**。撤销是把原对象按原位置插回，不做事务回滚。
+//
+// 为什么取消收藏也要撤销：收藏歌单/专辑在「我的」里是主动整理出来的
+// 清单，误触一个心形就没了，且没有「刚才收藏了什么」的本地记录可查；
+// 而歌曲收藏有 TrackTile 的心形常驻，随手就能补回来，所以歌曲收藏
+// 不给撤销条（避免每条都弹）。
+// ---------------------------------------------------------------------------
+
+/// 取消收藏歌单（可撤销）
+void unfavoritePlaylist(
+  BuildContext context,
+  LibraryService library,
+  Playlist playlist,
+) {
+  final index = library.favoritePlaylists.indexWhere((p) => p.id == playlist.id);
+  library.toggleFavPlaylist(playlist);
+  showUndoSnackBar(
+    context,
+    message: '已取消收藏「${playlist.title}」',
+    onUndo: () => library.restoreFavPlaylist(playlist, index: index),
+  );
+}
+
+/// 取消收藏专辑（可撤销）
+void unfavoriteAlbum(
+  BuildContext context,
+  LibraryService library,
+  Album album,
+) {
+  final index = library.favoriteAlbums.indexWhere((a) => a.id == album.id);
+  library.toggleFavAlbum(album);
+  showUndoSnackBar(
+    context,
+    message: '已取消收藏「${album.name}」',
+    onUndo: () => library.restoreFavAlbum(album, index: index),
+  );
+}
+
+/// 删除本地歌单（可撤销）：整条歌单含曲目一起恢复。
+void deletePlaylistUndoable(
+  BuildContext context,
+  LibraryService library,
+  MyPlaylist playlist,
+) {
+  final index = library.myPlaylists.indexWhere((p) => p.id == playlist.id);
+  library.deletePlaylist(playlist.id);
+  showUndoSnackBar(
+    context,
+    message: '已删除歌单「${playlist.name}」',
+    onUndo: () => library.restorePlaylist(playlist, index: index),
+  );
+}
+
+/// 从本地歌单移除单曲（可撤销）
+void removeTrackUndoable(
+  BuildContext context,
+  LibraryService library,
+  String playlistId,
+  Track track,
+  int index,
+) {
+  library.removeFromPlaylist(playlistId, track.id);
+  showUndoSnackBar(
+    context,
+    message: '已移出「${track.name}」',
+    onUndo: () => library.restorePlaylistTrack(playlistId, track, index: index),
+  );
+}
+
+/// 清空播放历史（可撤销）：整表快照恢复。
+void clearHistoryUndoable(
+  BuildContext context,
+  LibraryService library,
+  List<Track> snapshot,
+) {
+  library.clearHistory();
+  showUndoSnackBar(
+    context,
+    message: '已清空播放历史',
+    onUndo: () => library.restoreHistory(snapshot),
+  );
 }
 
 /// 宽屏内容限宽包装（我的/设置等表单类页面共用）

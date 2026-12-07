@@ -435,6 +435,124 @@ class DownloadService extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// 下拉刷新用：按磁盘实际情况校正记录列表（同 [init] 的口径，
+  /// 但不动磁盘、只丢已不存在的）。
+  ///
+  /// 为什么需要：文件可能被用户在系统文件管理器里删掉，或上次清扫
+  /// 误删；记录还留着就会显示一条点了播不出来的条目。这里逐条
+  /// `existsSync` 核对（记录数量是几十到几百级，同步开销可忽略）。
+  Future<void> syncWithDisk() async {
+    final alive = _records.where((r) => File(r.path).existsSync()).toList();
+    if (alive.length == _records.length) {
+      notifyListeners(); // 数量没变也通知：让下拉刷新有可见反馈
+      return;
+    }
+    _records = alive;
+    notifyListeners();
+    await _persist();
+  }
+
+  /// 删除前的「暂存」：把待删记录的文件**移**到系统临时目录，返回
+  /// trackId → 暂存路径。给「删除 + 可撤销」用：
+  ///
+  /// - 移动（rename）而不是复制：无损 FLAC 动辄数十 MB，复制一批会
+  ///   白白吃掉同等空间和 IO；同一分区内 rename 是原子的、几乎零成本。
+  ///   跨分区时 rename 会失败，回退成「复制 + 删源」。
+  /// - 暂存后记录仍在，文件已不在原路径：[localPathFor] 会把它们判为
+  ///   「未下载」，所以调用方必须在暂存成功后立刻 [deleteRecords]。
+  /// - 移动失败（权限/占用）的记录不进返回表，原样留在磁盘上，随后
+  ///   的 [deleteRecords] 仍会尽力删掉；撤销时那几条就只是记录回归、
+  ///   文件本就还在——结果一致。
+  Future<Map<String, String>> stageFilesForDelete(
+      Iterable<String> trackIds) async {
+    final ids = trackIds.toSet();
+    final staged = <String, String>{};
+    if (ids.isEmpty) return staged;
+    final Directory tmp;
+    try {
+      tmp = await getTemporaryDirectory();
+    } catch (_) {
+      return staged; // 拿不到临时目录：放弃暂存，撤销退化为仅恢复记录
+    }
+    final dir = Directory('${tmp.path}/qinyin_trash');
+    try {
+      if (!await dir.exists()) await dir.create(recursive: true);
+    } catch (_) {
+      return staged;
+    }
+    for (final r in _records.where((e) => ids.contains(e.trackId))) {
+      try {
+        final src = File(r.path);
+        if (!await src.exists()) continue;
+        final name = r.path.split(Platform.pathSeparator).last;
+        final dst = File('${dir.path}/${r.trackId}_$name');
+        if (await dst.exists()) await dst.delete();
+        try {
+          await src.rename(dst.path);
+        } catch (_) {
+          // 跨分区/被占用：复制后删源
+          await src.copy(dst.path);
+          try {
+            await src.delete();
+          } catch (_) {}
+        }
+        staged[r.trackId] = dst.path;
+      } catch (_) {}
+    }
+    return staged;
+  }
+
+  /// 撤销窗口结束（SnackBar 超时/被顶掉）后清掉暂存副本。
+  /// 只删 [staged] 里列出的路径，绝不遍历目录——避免误伤同时进行的
+  /// 另一次删除操作在暂存区的文件。
+  Future<void> discardStagedFiles(Iterable<String> staged) async {
+    for (final p in staged) {
+      try {
+        final f = File(p);
+        if (await f.exists()) await f.delete();
+      } catch (_) {}
+    }
+  }
+
+  /// 撤销「删除下载」：把记录按原顺序插回，并把**调用方已经留存的
+  /// 音频文件副本**搬回原路径。
+  ///
+  /// 为什么撤销要搬文件：删除是「记录 + 文件一起删」，撤销必须把文件
+  /// 也还回去，否则记录会指向不存在的路径，[localPathFor] 依然认不出，
+  /// 用户看到的是「撤销了但仍显示未下载」。文件副本由 UI 层在删除前
+  /// 拷到系统临时目录（同盘 rename 之外的兜底），这里只负责归位。
+  ///
+  /// [backups] 为 trackId → 临时副本路径；副本不存在或搬回失败时
+  /// 只恢复记录里的其它项，不抛错（撤销尽力而为，失败不打断用户）。
+  Future<void> restoreRecords(
+    List<DownloadRecord> records, {
+    Map<String, String> backups = const {},
+  }) async {
+    if (records.isEmpty) return;
+    final restored = <DownloadRecord>[];
+    for (final r in records) {
+      final existing = _records.where((e) => e.trackId == r.trackId).firstOrNull;
+      if (existing != null) continue; // 已有同曲记录：不重复插
+      final backup = backups[r.trackId];
+      if (backup != null && backup.isNotEmpty) {
+        try {
+          final src = File(backup);
+          if (await src.exists()) {
+            final dst = File(r.path);
+            await dst.parent.create(recursive: true);
+            await src.copy(dst.path);
+          }
+        } catch (_) {}
+      }
+      restored.add(r);
+    }
+    if (restored.isEmpty) return;
+    // 按原记录顺序插回（records 已是「下载时间倒序」，整段前置）
+    _records = [...restored, ..._records];
+    await _persist();
+    notifyListeners();
+  }
+
   /// 清除全部已完成下载记录：**只删记录、不删文件**（与
   /// [deleteRecords] 的记录+文件一并删相对，UI 文案同口径）。
   /// 本服务的记录只在下载成功时生成，故 records 即全部已完成

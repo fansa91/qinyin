@@ -70,6 +70,19 @@ class LibraryService extends ChangeNotifier {
     return const [];
   }
 
+  /// 「我的」页下拉刷新：本页数据全部来自本地（SharedPreferences 已在
+  /// 内存里持有整份），没有远端可拉。这里的刷新语义是**重新读一遍
+  /// 内存真值并通知**——看似无操作，但对齐了两件真实需求：
+  /// 1) 手势一致性：用户在其他页面也要能下拉，不能「有的页能拉、
+  ///    有的页拉了没反应」；
+  /// 2) 列表状态回正：卡片/星标由多个页面各自改动，刷新一次强制
+  ///    重建，避免某处漏了 notify 导致这里停在旧快照。
+  /// 不做磁盘重读：`init()` 只在启动跑，中途重读会把尚未落盘的改动
+  /// 覆盖回旧值（内存才是唯一的当前真值）。
+  Future<void> refreshLocal() async {
+    notifyListeners();
+  }
+
   Future<void> init() async {
     final prefs = await SharedPreferences.getInstance();
     _favTracks = _decode(prefs.getString(_kFavTracks))
@@ -170,6 +183,76 @@ class LibraryService extends ChangeNotifier {
 
   Future<void> _persistMy() => _persist(
       _kMyPlaylists, _myPlaylists.map((p) => p.toJson()).toList());
+
+  // -------------------------------------------------------------------
+  // 撤销（undo）：删除类操作在 UI 层配一条「撤销」SnackBar，这里只提供
+  // 「把刚删掉的东西按原位置放回去」的补偿入口。
+  //
+  // 为什么是快照恢复而不是事务回滚：本地数据全在 SharedPreferences，
+  // 删除已落盘、进程也可能被杀；撤销必须是「用调用方手里的完整对象
+  // 重新插入」，不能依赖删除时的中间态。因此这些方法的入参都是**完整
+  // 对象**（含 tracks），[index] 只是恢复位置，越界时退到首位/末位，
+  // 绝不抛错——撤销失败比位置不完美更糟。
+  // -------------------------------------------------------------------
+
+  /// 把 [item] 插回列表 [list] 的 [index] 处；下标越界就夹到合法范围。
+  static void _insertAt<T>(List<T> list, T item, int index) {
+    final i = index.clamp(0, list.length);
+    list.insert(i, item);
+  }
+
+  Future<void> restoreFavTrack(Track track, {int index = 0}) async {
+    if (isFavTrack(track.id)) return;
+    _insertAt(_favTracks, track, index);
+    await _persist(_kFavTracks, _favTracks.map((t) => t.toJson()).toList());
+    notifyListeners();
+  }
+
+  Future<void> restoreFavPlaylist(Playlist playlist, {int index = 0}) async {
+    if (isFavPlaylist(playlist.id)) return;
+    _insertAt(_favPlaylists, playlist, index);
+    await _persist(
+        _kFavPlaylists, _favPlaylists.map((p) => p.toJson()).toList());
+    notifyListeners();
+  }
+
+  Future<void> restoreFavAlbum(Album album, {int index = 0}) async {
+    if (isFavAlbum(album.id)) return;
+    _insertAt(_favAlbums, album, index);
+    await _persist(_kFavAlbums, _favAlbums.map((a) => a.toJson()).toList());
+    notifyListeners();
+  }
+
+  /// 撤销「删除本地歌单」：整条（含曲目）按原位置插回。
+  Future<void> restorePlaylist(MyPlaylist playlist, {int index = 0}) async {
+    if (_myPlaylists.any((p) => p.id == playlist.id)) return;
+    _insertAt(_myPlaylists, playlist, index);
+    await _persistMy();
+    notifyListeners();
+  }
+
+  /// 撤销「从歌单移除歌曲」：把曲目按原位置插回该歌单。
+  Future<void> restorePlaylistTrack(
+    String playlistId,
+    Track track, {
+    int index = 0,
+  }) async {
+    final p = _myPlaylists.where((e) => e.id == playlistId).firstOrNull;
+    if (p == null) return; // 歌单已被删：无从恢复，静默放弃
+    if (p.tracks.any((t) => t.id == track.id)) return;
+    _insertAt(p.tracks, track, index);
+    await _persistMy();
+    notifyListeners();
+  }
+
+  /// 撤销「清空播放历史」：用调用方留存的快照整表恢复。
+  Future<void> restoreHistory(List<Track> tracks) async {
+    if (tracks.isEmpty) return;
+    final seen = <String>{};
+    _history = tracks.where((t) => seen.add(t.id)).toList();
+    await _persist(_kHistory, _history.map((t) => t.toJson()).toList());
+    notifyListeners();
+  }
 
   Future<void> addHistory(Track track) async {
     _history = [
